@@ -374,3 +374,48 @@ describe('linesBreakingThePath', () => {
         expect(linesBreakingThePath(null, null)).toEqual([])
     })
 })
+
+describe('buildChartData, across more than a year', () => {
+    /**
+     * Dena (BCBA, Cor Behavioral), 11 Nov 2026:
+     *   "when we click view all time graph it only shows 3-6 data points. When
+     *    we view the last 30 days we see 20 or so data points. I need the 'all
+     *    time' graph to reflect all data for purposes of insurance."
+     *
+     * The label carried no year. The X axis is categorical, so two sessions a
+     * year apart on the same calendar day produced the same category and landed
+     * on the same position, one hidden behind the other. Nothing was missing
+     * from the data; the chart could not tell the days apart.
+     *
+     * Data Sirena has been collecting since November 2025, so an all time view
+     * now spans more than twelve months and every date has a twin.
+     */
+    const rows = (dates) => ({ sessions: dates.map((d, i) => ({ date: d, session_id: i + 1, accuracy: 60 })) })
+
+    it('tells apart the same day in different years', () => {
+        const data = buildChartData(rows(['2025-11-05', '2026-11-05']))
+
+        expect(data[0].date).not.toBe(data[1].date)
+    })
+
+    it('gives every day its own position across a year of data', () => {
+        const dates = ['2025-11-05', '2025-12-05', '2026-01-05', '2026-11-05', '2026-11-06']
+        const data = buildChartData(rows(dates))
+
+        expect(new Set(data.map(d => d.date)).size).toBe(dates.length)
+    })
+
+    it('leaves a short range reading as it always did', () => {
+        // Within one year nothing should gain a year and clutter the axis.
+        const data = buildChartData(rows(['2026-10-07', '2026-10-08']))
+
+        expect(data[0].date).toBe('Oct 7')
+        expect(data[1].date).toBe('Oct 8')
+    })
+
+    it('keeps the real date for phase lines whatever the label says', () => {
+        const data = buildChartData(rows(['2025-11-05', '2026-11-05']))
+
+        expect(data.map(d => d.rawDate)).toEqual(['2025-11-05', '2026-11-05'])
+    })
+})

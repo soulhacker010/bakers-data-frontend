@@ -87,8 +87,24 @@ export function buildChartData(analytics) {
         return counts
     }, {})
 
+    // The year is shown only when the data spans more than one.
+    //
+    // Dena (BCBA, Cor Behavioral), 11 Nov 2026: "when we click view all time
+    // graph it only shows 3-6 data points. When we view the last 30 days we see
+    // 20 or so data points." The label carried no year, and the X axis is
+    // categorical, so a session on 5 November 2025 and one on 5 November 2026
+    // became the same category and sat on the same position with one hidden
+    // behind the other. Nothing was missing from the data; the chart could not
+    // tell the days apart. An all time view has spanned twelve months since
+    // November 2026, so by then every date had a twin.
+    //
+    // Added only when it is needed, because a year on every label clutters the
+    // axis of the thirty day view that most readers use.
+    const years = new Set(rows.map((s) => s.date?.slice(0, 4)).filter(Boolean))
+    const dayFormat = years.size > 1 ? 'MMM d, yy' : 'MMM d'
+
     return rows.map(session => ({
-        date: format(parseISO(session.date + 'T12:00:00'), 'MMM d')
+        date: format(parseISO(session.date + 'T12:00:00'), dayFormat)
             + (perDate[session.date] > 1 && session.session_time ? ` ${session.session_time}` : ''),
         // Kept alongside the display label so phase lines can be positioned by
         // real date rather than by matching formatted text.
