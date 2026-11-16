@@ -109,9 +109,19 @@ export function buildChartData(analytics) {
         // Kept alongside the display label so phase lines can be positioned by
         // real date rather than by matching formatted text.
         rawDate: session.date,
-        accuracy: session.accuracy || 0,
-        frequency: session.frequency_count || 0,
-        duration: Math.round((session.total_duration_seconds || 0) / 60),
+        // Empty rather than zero where a day holds no figure of that kind.
+        //
+        // A zero on a graph is a clinical statement: the behaviour did not
+        // occur, the learner scored nothing. A day recorded by another method
+        // has made no such statement, and drawing it at the axis put words in
+        // a clinician's mouth and dragged the line down to meet them
+        // (Dena, 16 Nov 2026). Recharts leaves a null undrawn, which is the
+        // honest picture: that day is not on this view.
+        accuracy: session.accuracy ?? null,
+        frequency: session.frequency_count ?? null,
+        duration: session.total_duration_seconds != null
+            ? Math.round(session.total_duration_seconds / 60)
+            : null,
         interval: session.interval_percentage ?? null,
         latency: session.latency_average_seconds ?? null,
         // Whole-day session time, already combined across every therapist who
@@ -122,6 +132,57 @@ export function buildChartData(analytics) {
         // below so a reader can tell measured data from an entered figure.
         isSummary: !!session.is_summary,
     }))
+}
+
+/**
+ * How many of a program's days each view is able to draw.
+ *
+ * A program is supposed to hold one kind of measurement, and most do. But
+ * interval recording and latency are configured on the TARGET, so a frequency
+ * program whose targets are partial interval holds its days in two systems at
+ * once, and so does any program whose targets were switched to a new method
+ * part way through. Both are ordinary in a clinic.
+ *
+ * Counting them is what lets the page say out loud that a view is not showing
+ * everything, instead of leaving a reader to notice the gap on the axis.
+ */
+export function measurementMix(analytics) {
+    const rows = analytics?.sessions || []
+    const interval = rows.filter((s) => s.interval_percentage != null).length
+    const latency = rows.filter((s) => s.latency_average_seconds != null).length
+    const other = rows.filter(
+        (s) => s.interval_percentage == null && s.latency_average_seconds == null
+    ).length
+
+    return { interval, latency, other, total: rows.length }
+}
+
+/**
+ * Which view the chart draws.
+ *
+ * Dena (BCBA, Cor Behavioral), 16 Nov 2026: a behaviour reduction program with
+ * eight sessions in thirty days drew six dots. Two dates sat on the axis with
+ * nothing on them, because the chart returned the interval view as soon as one
+ * day carried an interval figure, and the days recorded as counts had no way of
+ * being seen at all. The branch was an early return, so even the Count control
+ * on the page above it could not reach them. She reads these graphs for
+ * insurance, where a session that is not on the page did not happen.
+ *
+ * Interval and latency still win by default, so no graph in use moves on its
+ * own. What is new is that a reader can ask for the program's own view and find
+ * the rest of the sessions there. A request the data cannot fill is ignored
+ * rather than honoured into an empty chart.
+ */
+export function chooseView(analytics, requested = 'auto') {
+    const mix = measurementMix(analytics)
+
+    if (requested === 'program') return 'program'
+    if (requested === 'interval' && mix.interval) return 'interval'
+    if (requested === 'latency' && mix.latency) return 'latency'
+
+    if (mix.interval) return 'interval'
+    if (mix.latency) return 'latency'
+    return 'program'
 }
 
 /**
@@ -231,6 +292,7 @@ export default function ProgramChart({
     showPhaseChanges = true,
     emptyAction = null,
     onPointClick = null,
+    measurementView = 'auto',
 }) {
     const chartData = buildChartData(analytics)
     // Left undefined when nobody is listening, so the all-graphs page keeps a
@@ -245,8 +307,7 @@ export default function ProgramChart({
     const clinicianLines = resolvePhaseLines(analytics?.phase_lines, chartData)
     const targets = analytics?.targets || []
 
-    const hasInterval = chartData.some(d => d.interval != null)
-    const hasLatency = chartData.some(d => d.latency != null)
+    const view = chooseView(analytics, measurementView)
 
     // Namespaced so several charts on one page keep their own fills.
     const gid = (name) => `${name}-${program?.id ?? 'x'}`
@@ -334,7 +395,7 @@ export default function ProgramChart({
     }
 
     // Interval recording: % present over time (0-100% axis, like accuracy)
-    if (hasInterval) {
+    if (view === 'interval') {
         const intervalSeries = seriesFor('interval')
         return (
             <ResponsiveContainer width="100%" height="100%">
@@ -363,7 +424,7 @@ export default function ProgramChart({
     }
 
     // Latency: seconds to onset
-    if (hasLatency) {
+    if (view === 'latency') {
         const latencySeries = seriesFor('latency')
         return (
             <ResponsiveContainer width="100%" height="100%">

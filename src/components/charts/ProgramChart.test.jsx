@@ -13,7 +13,7 @@ vi.mock('recharts', async (importOriginal) => {
     }
 })
 
-import ProgramChart, { buildChartData, buildPhaseChanges, resolvePhaseLines, truncate, pointFromChartClick, linesBreakingThePath } from './ProgramChart'
+import ProgramChart, { buildChartData, buildPhaseChanges, resolvePhaseLines, truncate, pointFromChartClick, linesBreakingThePath, measurementMix, chooseView } from './ProgramChart'
 
 const analytics = {
     sessions: [
@@ -418,4 +418,72 @@ describe('buildChartData, across more than a year', () => {
 
         expect(data.map(d => d.rawDate)).toEqual(['2025-11-05', '2026-11-05'])
     })
+})
+
+describe('a program whose days were recorded by more than one method', () => {
+    /**
+     * Dena (BCBA, Cor Behavioral), 16 Nov 2026, sending a screenshot of a
+     * behaviour reduction program: eight sessions inside the last thirty days
+     * and six dots on the graph. Two dates sat on the axis carrying nothing at
+     * all, and the line glided straight over them.
+     *
+     * The program is a frequency program whose targets are every one of them
+     * partial interval, so its days are held in two different measurement
+     * systems. The chart returned the interval view the moment any day carried
+     * an interval figure, and every day recorded as a count fell out of the
+     * picture with nothing said about it. She reads these graphs for insurance,
+     * where a session that is not on the page did not happen.
+     */
+    const mixed = {
+        sessions: [
+            { date: '2026-10-19', interval_percentage: 50 },
+            { date: '2026-10-20', interval_percentage: 38 },
+            { date: '2026-10-27', frequency_count: 4, session_minutes: 115 },
+            { date: '2026-10-29', frequency_count: 6, session_minutes: 54 },
+            { date: '2026-11-05', interval_percentage: 88 },
+        ],
+        targets: [],
+        phase_changes: [],
+    }
+
+    it('counts the sessions the interval view cannot show', () => {
+        expect(measurementMix(mixed)).toEqual({ interval: 3, latency: 0, other: 2, total: 5 })
+    })
+
+    it('has nothing to answer for when every day used the one method', () => {
+        expect(measurementMix(analytics)).toEqual({ interval: 0, latency: 0, other: 2, total: 2 })
+    })
+
+    it('still opens on the interval view, so no graph already in use moves by itself', () => {
+        expect(chooseView(mixed)).toBe('interval')
+    })
+
+    it('gives the interval view up when the reader asks for the other one', () => {
+        expect(chooseView(mixed, 'program')).toBe('program')
+    })
+
+    it('ignores a request for a view the data cannot fill', () => {
+        // A trial program has no interval days to show, so asking for them
+        // must not leave a reader staring at an empty chart.
+        expect(chooseView(analytics, 'interval')).toBe('program')
+    })
+
+    it('leaves a day that was never counted empty instead of scoring it zero', () => {
+        // Drawn as zero, an interval day would claim the behaviour never
+        // occurred, which is a clinical statement nobody made.
+        const rows = buildChartData(mixed)
+        expect(rows[0].frequency).toBeNull()
+        expect(rows[2].frequency).toBe(4)
+    })
+
+    it('draws the counted days when the program view is asked for', () => {
+        const { container } = render(
+            <ProgramChart
+                program={{ id: 1, data_type: 'frequency' }}
+                analytics={mixed}
+                measurementView="program"
+            />
+        )
+        expect(container.querySelectorAll('.recharts-dot')).toHaveLength(2)
+    }, 20000)
 })

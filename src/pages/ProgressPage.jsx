@@ -14,7 +14,7 @@ import { format, subDays } from 'date-fns'
 import { TargetsList } from '../components/targets'
 import { getClient } from '../services/clients'
 import { learnerCaption } from '../utils/learner'
-import ProgramChart, { buildChartData } from '../components/charts/ProgramChart'
+import ProgramChart, { buildChartData, measurementMix, chooseView } from '../components/charts/ProgramChart'
 import PhaseLineManager from '../components/charts/PhaseLineManager'
 import { canAmendData, canSuperviseData } from '../utils/permissions'
 
@@ -24,6 +24,21 @@ const dateRangeOptions = [
     { value: '90', label: 'Last 90 Days' },
     { value: 'all', label: 'All Time' },
 ]
+
+/**
+ * What the program's own measurement is called on screen.
+ *
+ * Only needed where a program holds days in more than one system and a reader
+ * has to be told which one they are looking at.
+ */
+function programViewLabel(program) {
+    switch (program?.data_type) {
+        case 'frequency': return 'Count'
+        case 'duration': return 'Duration'
+        case 'task_analysis': return 'Steps'
+        default: return 'Accuracy'
+    }
+}
 
 export default function ProgressPage() {
     const { id } = useParams()
@@ -43,6 +58,9 @@ export default function ProgressPage() {
     // hour. Rate is the clinically comparable one, but count is what staff
     // recognise from the collection screen, so both are offered.
     const [frequencyMode, setFrequencyMode] = useState('count')  // 'count' | 'rate'
+    // Which measurement a mixed program is read by: 'auto' keeps the interval
+    // or latency view the graph has always opened on.
+    const [measurementView, setMeasurementView] = useState('auto')  // 'auto' | 'program'
     // Mastery criteria are drawn as horizontal rules across the chart. Off by
     // default from 20 Aug 2026: Dena reported them as unexplained orange lines
     // that read like phase markers. Available on request rather than removed.
@@ -113,10 +131,33 @@ export default function ProgressPage() {
     // below can never disagree with what is plotted.
     const chartData = buildChartData(analytics)
 
-    // When a target with an interval/latency measurement method is selected, the
-    // analytics rows carry these fields and we switch the stats accordingly.
-    const hasInterval = chartData.some(d => d.interval != null)
-    const hasLatency = chartData.some(d => d.latency != null)
+    // Interval recording and latency are configured on the target, so a program
+    // can hold days in two measurement systems at once: a frequency program
+    // whose targets are partial interval is the ordinary case, and so is one
+    // whose method was changed part way through. The mix says how many days
+    // each view can draw, and the view follows what the reader asked for.
+    const mix = measurementMix(analytics)
+    const view = chooseView(analytics, measurementView)
+    const hasInterval = view === 'interval'
+    const hasLatency = view === 'latency'
+
+    // One entry per measurement the program actually holds days in. Offered as
+    // a choice only when there is more than one, so the ordinary program is
+    // untouched.
+    const viewOptions = [
+        mix.interval && { value: 'interval', label: '% Interval' },
+        mix.latency && { value: 'latency', label: 'Latency' },
+        mix.other && { value: 'program', label: programViewLabel(program) },
+    ].filter(Boolean)
+
+    // Days this view cannot draw. Dena (16 Nov 2026) was reading a graph that
+    // showed six of its eight sessions and said nothing about the other two.
+    const drawnHere = view === 'interval' ? mix.interval : view === 'latency' ? mix.latency : mix.other
+    const hiddenSessions = mix.total - drawnHere
+    const otherViewLabels = viewOptions
+        .filter(o => o.value !== view)
+        .map(o => o.label)
+        .join(' or ')
 
     // Calculate stats from real data
     const totalSessions = analytics?.overall_stats?.total_sessions || 0
@@ -637,10 +678,33 @@ export default function ProgressPage() {
                             )}
                         </div>
 
+                        {/* Which measurement is being read. Present only where a
+                            program holds days in more than one, which happens
+                            whenever its targets carry a method the program does
+                            not (Dena, 16 Nov 2026). Without it the days on the
+                            other method could not be reached at all. */}
+                        {viewOptions.length > 1 && (
+                            <div className="flex items-center gap-1 bg-gray-100 rounded-xl p-1">
+                                {viewOptions.map(({ value, label }) => (
+                                    <button
+                                        key={value}
+                                        onClick={() => setMeasurementView(value)}
+                                        aria-pressed={view === value}
+                                        className={`px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${view === value
+                                            ? 'bg-white text-[#159DB3] shadow-sm'
+                                            : 'text-gray-500 hover:text-gray-700'
+                                            }`}
+                                    >
+                                        {label}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+
                         {/* Count or rate. Rate divides the day's count by the time
                             observed, so sessions of different lengths compare
                             fairly (requested by the clinical team). */}
-                        {program?.data_type === 'frequency' && (
+                        {view === 'program' && program?.data_type === 'frequency' && (
                             <div className="flex items-center gap-1 bg-gray-100 rounded-xl p-1">
                                 {[['count', 'Count'], ['rate', 'Rate / hr']].map(([value, label]) => (
                                     <button
@@ -689,9 +753,22 @@ export default function ProgressPage() {
                         </label>
                     </div>
 
+                    {/* Sessions this view cannot draw. They are not missing and
+                        they are not zero: they were recorded by the other
+                        method, and before this they simply were not mentioned
+                        (Dena, 16 Nov 2026, reading a graph for insurance). */}
+                    {hiddenSessions > 0 && (
+                        <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-5">
+                            {hiddenSessions} of the {mix.total} sessions in this range
+                            {hiddenSessions === 1 ? ' was' : ' were'} recorded by a different method,
+                            so {hiddenSessions === 1 ? 'it is' : 'they are'} not on this view.
+                            {otherViewLabels ? ` Switch to ${otherViewLabels} to see ${hiddenSessions === 1 ? 'it' : 'them'}.` : ''}
+                        </p>
+                    )}
+
                     {/* A day with no recorded session time cannot produce a rate,
                         so say so rather than letting the line quietly skip it. */}
-                    {program?.data_type === 'frequency' && frequencyMode === 'rate' &&
+                    {view === 'program' && program?.data_type === 'frequency' && frequencyMode === 'rate' &&
                         chartData.some(d => d.rate == null) && (
                             <p className="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 mb-5">
                                 Some days have no recorded session time, so no rate can be shown for them.
@@ -704,6 +781,7 @@ export default function ProgressPage() {
                             program={program}
                             analytics={analytics}
                             frequencyMode={frequencyMode}
+                            measurementView={measurementView}
                             showMasteryLines={showMasteryLines}
                             showPhaseChanges={showPhaseChanges}
                             onPointClick={(row) => setOpenDay({ date: row.rawDate, label: row.date })}
