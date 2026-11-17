@@ -14,7 +14,7 @@ import { format, subDays } from 'date-fns'
 import { TargetsList } from '../components/targets'
 import { getClient } from '../services/clients'
 import { learnerCaption } from '../utils/learner'
-import ProgramChart, { buildChartData, measurementMix, chooseView } from '../components/charts/ProgramChart'
+import ProgramChart, { buildChartData, measurementMix, chooseView, sessionsNotOnView } from '../components/charts/ProgramChart'
 import PhaseLineManager from '../components/charts/PhaseLineManager'
 import { canAmendData, canSuperviseData } from '../utils/permissions'
 
@@ -152,8 +152,7 @@ export default function ProgressPage() {
 
     // Days this view cannot draw. Dena (16 Nov 2026) was reading a graph that
     // showed six of its eight sessions and said nothing about the other two.
-    const drawnHere = view === 'interval' ? mix.interval : view === 'latency' ? mix.latency : mix.other
-    const hiddenSessions = mix.total - drawnHere
+    const { hidden: hiddenSessions } = sessionsNotOnView(analytics, measurementView)
     const otherViewLabels = viewOptions
         .filter(o => o.value !== view)
         .map(o => o.label)

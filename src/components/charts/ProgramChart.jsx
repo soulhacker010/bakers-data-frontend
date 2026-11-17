@@ -186,6 +186,22 @@ export function chooseView(analytics, requested = 'auto') {
 }
 
 /**
+ * How many of a program's sessions the view being drawn cannot show.
+ *
+ * Printed above the chart wherever one appears, because a graph that is not
+ * showing everything has to say so. Dr Joe (16 Nov 2026): "Some of the
+ * graphing issues are causing issues for data submission." These go to
+ * insurers, so a quiet gap on the axis is not a display detail.
+ */
+export function sessionsNotOnView(analytics, requested = 'auto') {
+    const mix = measurementMix(analytics)
+    const view = chooseView(analytics, requested)
+    const drawn = view === 'interval' ? mix.interval : view === 'latency' ? mix.latency : mix.other
+
+    return { hidden: mix.total - drawn, total: mix.total, view }
+}
+
+/**
  * Point marker that distinguishes an entered figure from a measured one.
  *
  * A typed percentage has no trials behind it, so it is drawn hollow. Filling

@@ -7,7 +7,7 @@ import { getProgramProgress } from '../services/analytics'
 import { useToast } from '../context/ToastContext'
 import { ArrowLeft, BarChart2, ChevronRight, Download } from 'lucide-react'
 import { format, subDays } from 'date-fns'
-import ProgramChart from '../components/charts/ProgramChart'
+import ProgramChart, { sessionsNotOnView } from '../components/charts/ProgramChart'
 import { downloadAllChartsPng } from '../utils/chartExport'
 import { learnerCaption } from '../utils/learner'
 
@@ -250,6 +250,19 @@ export default function ClientGraphsPage() {
                                         </div>
                                     )}
                                 </div>
+
+                                {/* Inside the card on purpose: these cards are
+                                    what the page exports as images, and a graph
+                                    that is not showing every session has to say
+                                    so on the copy that leaves the building.
+                                    There is no view switch here, so the note
+                                    points at the program page, which has one. */}
+                                {analytics && sessionsNotOnView(analytics).hidden > 0 && (
+                                    <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mt-3">
+                                        {sessionsNotOnView(analytics).hidden} of the {sessionsNotOnView(analytics).total} sessions
+                                        here were recorded by a different method and are not on this view. Open the program to see them.
+                                    </p>
+                                )}
                             </div>
                         ))}
                     </div>

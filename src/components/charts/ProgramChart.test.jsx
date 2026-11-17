@@ -13,7 +13,7 @@ vi.mock('recharts', async (importOriginal) => {
     }
 })
 
-import ProgramChart, { buildChartData, buildPhaseChanges, resolvePhaseLines, truncate, pointFromChartClick, linesBreakingThePath, measurementMix, chooseView } from './ProgramChart'
+import ProgramChart, { buildChartData, buildPhaseChanges, resolvePhaseLines, truncate, pointFromChartClick, linesBreakingThePath, measurementMix, chooseView, sessionsNotOnView } from './ProgramChart'
 
 const analytics = {
     sessions: [
@@ -486,4 +486,37 @@ describe('a program whose days were recorded by more than one method', () => {
         )
         expect(container.querySelectorAll('.recharts-dot')).toHaveLength(2)
     }, 20000)
+})
+
+describe('sessionsNotOnView', () => {
+    /**
+     * The same count the progress page prints above the chart, pulled out so
+     * the all graphs page can print it too. Dr Joe (16 Nov 2026) on why this
+     * matters beyond the one page: "Some of the graphing issues are causing
+     * issues for data submission." These graphs are read by insurers, and a
+     * graph that is not showing everything has to say so wherever it appears.
+     */
+    const mixed = {
+        sessions: [
+            { date: '2026-10-19', interval_percentage: 50 },
+            { date: '2026-10-27', frequency_count: 4 },
+            { date: '2026-10-29', frequency_count: 6 },
+        ],
+    }
+
+    it('counts what the view it would open on cannot draw', () => {
+        expect(sessionsNotOnView(mixed)).toEqual({ hidden: 2, total: 3, view: 'interval' })
+    })
+
+    it('counts the other way round once the program view is asked for', () => {
+        expect(sessionsNotOnView(mixed, 'program')).toEqual({ hidden: 1, total: 3, view: 'program' })
+    })
+
+    it('has nothing to report on an ordinary program', () => {
+        expect(sessionsNotOnView(analytics)).toEqual({ hidden: 0, total: 2, view: 'program' })
+    })
+
+    it('says nothing about a program with no sessions at all', () => {
+        expect(sessionsNotOnView({ sessions: [] })).toEqual({ hidden: 0, total: 0, view: 'program' })
+    })
 })
