@@ -520,3 +520,102 @@ describe('sessionsNotOnView', () => {
         expect(sessionsNotOnView({ sessions: [] })).toEqual({ hidden: 0, total: 0, view: 'program' })
     })
 })
+
+describe('where the automatic phase line falls, and which side owns the dot', () => {
+    /**
+     * Dena (BCBA, Cor Behavioral), 29 Nov 2026:
+     *   "the data point on the phase change line is for the previous target and
+     *    it's incorrectly putting it on the phase change line and not
+     *    connecting it to the previous target so it looks as though its for
+     *    the 'new' target. The phase change line should be between the last
+     *    data point of the mastered target and the first data point of the
+     *    next target"
+     *
+     * The mastery line sits on the mastery date, which is the OLD target's
+     * last session. The path splitter had one rule for every line, written for
+     * the clinician-placed kind, whose date is the first day of the NEW
+     * phase. Applied to a mastery line it handed the old target's final dot
+     * to the new target's segment, which on an insurance graph is a false
+     * statement about where a phase began.
+     */
+    const fourDays = {
+        sessions: [
+            { date: '2026-10-01', frequency_count: 4 },
+            { date: '2026-10-02', frequency_count: 6 },
+            { date: '2026-10-03', frequency_count: 3 },
+            { date: '2026-10-04', frequency_count: 5 },
+        ],
+        targets: [],
+        phase_changes: [{ date: '2026-10-02', from_target: 'Set one', to_target: 'Set two' }],
+    }
+
+    const render4 = (analytics) => render(
+        <ProgramChart program={{ id: 9, data_type: 'frequency' }} analytics={analytics} />
+    )
+    const dotsOf = (container) =>
+        [...container.querySelectorAll('.recharts-dot')]
+            .map((c) => Number(c.getAttribute('cx')))
+            .sort((a, b) => a - b)
+    const refLineX = (container) => {
+        const line = container.querySelector('.recharts-reference-line line')
+        return Number(line.getAttribute('x1'))
+    }
+
+    it('keeps the mastered target\'s last dot on the mastered target\'s side', () => {
+        const { container } = render4(fourDays)
+        // Each phase segment draws as its own line, and each line owns one
+        // dots layer, so the layers say which side every dot landed on.
+        const dotLayers = [...container.querySelectorAll('.recharts-line-dots')]
+        expect(dotLayers).toHaveLength(2)
+        const perSegment = dotLayers.map((g) => g.querySelectorAll('.recharts-line-dot').length)
+        // Two days of the old target, two of the new. The 2 Oct dot mastered
+        // the old target, so it belongs on the left of the line.
+        expect(perSegment.sort().join(',')).toBe('2,2')
+    }, 20000)
+
+    it('draws the mastery line between the two phases, not on a dot', () => {
+        const { container } = render4(fourDays)
+        const dots = dotsOf(container)
+        const x = refLineX(container)
+        expect(x).toBeGreaterThan(dots[1])
+        expect(x).toBeLessThan(dots[2])
+    }, 20000)
+
+    it('draws a clinician line between the phases as well', () => {
+        const { container } = render4({
+            ...fourDays,
+            phase_changes: [],
+            phase_lines: [{ id: 1, title: 'FCT', date: '2026-10-03' }],
+        })
+        const dots = dotsOf(container)
+        const x = refLineX(container)
+        // Snapped to 3 Oct, the first day of the new phase: the line falls
+        // before that dot, in the gap after 2 Oct.
+        expect(x).toBeGreaterThan(dots[1])
+        expect(x).toBeLessThan(dots[2])
+    }, 20000)
+
+    it('labels the mastery line with the year whenever the chart does', () => {
+        // The chart labels days 'MMM d, yy' once the data spans two years. A
+        // line labelled without the year matches no category on that chart and
+        // silently stops drawing, taking the path break with it.
+        const twoYears = {
+            sessions: [
+                { date: '2025-11-05', frequency_count: 2 },
+                { date: '2026-10-06', frequency_count: 7 },
+            ],
+            phase_changes: [{ date: '2026-10-06', from_target: 'Set one', to_target: null }],
+        }
+        const [pc] = buildPhaseChanges(twoYears)
+        expect(pc.dateLabel).toBe('Oct 6, 26')
+    })
+
+    it('still breaks nothing when the mastery falls on the final plotted day', () => {
+        const { container } = render4({
+            ...fourDays,
+            phase_changes: [{ date: '2026-10-04', from_target: 'Set one', to_target: null }],
+        })
+        // A break after the last dot would separate it from nothing.
+        expect(container.querySelectorAll('.recharts-layer.recharts-line')).toHaveLength(1)
+    }, 20000)
+})

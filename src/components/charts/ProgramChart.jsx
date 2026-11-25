@@ -69,6 +69,19 @@ export function pointFromChartClick(state) {
 }
 
 /**
+ * Which day format a set of rows is labelled with.
+ *
+ * Shared by the chart rows and the phase change lines. A line is positioned by
+ * matching its label against a category, so the moment the two decide the year
+ * question differently the line matches nothing and silently stops drawing,
+ * taking its break in the data path with it.
+ */
+export function dayFormatFor(rows) {
+    const years = new Set((rows || []).map((s) => s.date?.slice(0, 4)).filter(Boolean))
+    return years.size > 1 ? 'MMM d, yy' : 'MMM d'
+}
+
+/**
  * Turn an analytics response into chart rows.
  *
  * Dates are parsed at noon so a timezone offset can never shift a session onto
@@ -100,8 +113,7 @@ export function buildChartData(analytics) {
     //
     // Added only when it is needed, because a year on every label clutters the
     // axis of the thirty day view that most readers use.
-    const years = new Set(rows.map((s) => s.date?.slice(0, 4)).filter(Boolean))
-    const dayFormat = years.size > 1 ? 'MMM d, yy' : 'MMM d'
+    const dayFormat = dayFormatFor(rows)
 
     return rows.map(session => ({
         date: format(parseISO(session.date + 'T12:00:00'), dayFormat)
@@ -229,12 +241,20 @@ export const dataPointDot = (color) => (props) => {
 export function buildPhaseChanges(analytics, { show = true } = {}) {
     if (!show) return []
 
+    const dayFormat = dayFormatFor(analytics?.sessions)
+
     return (analytics?.phase_changes || []).map(pc => {
-        const dateLabel = format(parseISO(pc.date + 'T12:00:00'), 'MMM d')
+        const dateLabel = format(parseISO(pc.date + 'T12:00:00'), dayFormat)
         const transition = pc.to_target
             ? `${truncate(pc.from_target)} → ${truncate(pc.to_target)}`
             : `${truncate(pc.from_target)} mastered`
-        return { ...pc, dateLabel, chartLabel: `✓ ${dateLabel} · ${transition}` }
+        // A mastery line sits on the OLD target's last session, so it closes
+        // its day. A clinician line opens its day: resolvePhaseLines snaps it
+        // to the first session of the new phase. The path splitter needs to
+        // know which kind it is holding, because the dot on the boundary day
+        // belongs to opposite sides (Dena, 29 Nov 2026: the mastered target's
+        // final point was being read as the new target's first).
+        return { ...pc, dateLabel, breakAfter: true, chartLabel: `✓ ${dateLabel} · ${transition}` }
     })
 }
 
@@ -328,26 +348,49 @@ export default function ProgramChart({
     // Namespaced so several charts on one page keep their own fills.
     const gid = (name) => `${name}-${program?.id ?? 'x'}`
 
+    // Where a phase line is drawn. The visible axis is categorical, and a
+    // category line can only sit ON a day, which put the mastery line on top
+    // of the mastered target's final dot (Dena, 29 Nov 2026: the line belongs
+    // BETWEEN the last point of the mastered target and the first of the
+    // next). A point scale spaces N categories evenly from edge to edge,
+    // which is exactly how a linear axis over 0..N-1 spaces its values, so a
+    // hidden numeric axis lets a line sit at halfway positions while the
+    // visible axis and every dot stay untouched.
+    const labelIndex = (label) => chartData.findIndex((row) => row.date === label)
+    const betweenAxis = () => (
+        <XAxis xAxisId="between" type="number"
+            domain={[0, Math.max(chartData.length - 1, 1)]} hide />
+    )
+
     // Clinician-placed phase changes. Drawn the way ABA graphs are drawn and
     // the way the clinical team's own example showed: a solid vertical rule
     // with the phase named horizontally above it, rather than the rotated
     // label used for the mastery-derived markers.
-    const clinicianPhaseLines = () => clinicianLines.map((line) => (
-        <ReferenceLine
-            key={`pl-${line.id}`}
-            x={line.dateLabel}
-            stroke="#334155"
-            strokeWidth={1.5}
-            ifOverflow="extendDomain"
-            label={{
-                value: line.title,
-                position: 'top',
-                fontSize: 11,
-                fontWeight: 700,
-                fill: '#334155',
-            }}
-        />
-    ))
+    const clinicianPhaseLines = () => clinicianLines.map((line) => {
+        // Snapped to the first day of the new phase, so the line is drawn in
+        // the gap just before that dot. A label that matches no plotted day
+        // falls back to the category axis, where extendDomain still shows it
+        // at the edge rather than losing it.
+        const at = labelIndex(line.dateLabel)
+        const placed = at >= 0
+            ? { xAxisId: 'between', x: Math.max(at - 0.5, 0) }
+            : { x: line.dateLabel, ifOverflow: 'extendDomain' }
+        return (
+            <ReferenceLine
+                key={`pl-${line.id}`}
+                {...placed}
+                stroke="#334155"
+                strokeWidth={1.5}
+                label={{
+                    value: line.title,
+                    position: 'top',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    fill: '#334155',
+                }}
+            />
+        )
+    })
 
     // Single-subject design convention: a data path is never drawn across a
     // phase change line. Joining the points would imply the two conditions form
@@ -360,17 +403,25 @@ export default function ProgramChart({
         dataKey
     )
 
-    const phaseLines = (strokeWidth = 2, extend = false) => phaseChanges.map((pc, idx) => (
-        <ReferenceLine
-            key={`pc-${idx}`}
-            x={pc.dateLabel}
-            stroke="#10B981"
-            strokeDasharray="6 3"
-            strokeWidth={strokeWidth}
-            {...(extend ? { ifOverflow: 'extendDomain' } : {})}
-            label={phaseChangeLabel(pc.chartLabel)}
-        />
-    ))
+    const phaseLines = (strokeWidth = 2, extend = false) => phaseChanges.map((pc, idx) => {
+        // The mastery date is the OLD target's last session, so the line goes
+        // in the gap just after that dot. On the chart's final day there is no
+        // gap, and the line stays on the day as before.
+        const at = labelIndex(pc.dateLabel)
+        const placed = at >= 0
+            ? { xAxisId: 'between', x: Math.min(at + 0.5, chartData.length - 1) }
+            : { x: pc.dateLabel, ...(extend ? { ifOverflow: 'extendDomain' } : {}) }
+        return (
+            <ReferenceLine
+                key={`pc-${idx}`}
+                {...placed}
+                stroke="#10B981"
+                strokeDasharray="6 3"
+                strokeWidth={strokeWidth}
+                label={phaseChangeLabel(pc.chartLabel)}
+            />
+        )
+    })
 
     // Mastery criteria, drawn as a horizontal rule across the chart at each
     // target's threshold. Off by default: Dena reported them as unexplained
@@ -424,6 +475,7 @@ export default function ProgramChart({
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" vertical={false} />
                     <XAxis dataKey="date" {...AXIS} />
+                    {betweenAxis()}
                     <YAxis domain={PERCENT_DOMAIN} {...AXIS} tickFormatter={(v) => `${v}%`} />
                     <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value) => [`${value}%`, '% Interval']} />
                     {targetLines()}
@@ -447,6 +499,7 @@ export default function ProgramChart({
                 <LineChart onClick={handleChartClick} data={latencySeries.rows} margin={MARGIN}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" vertical={false} />
                     <XAxis dataKey="date" {...AXIS} />
+                    {betweenAxis()}
                     <YAxis domain={countAxisDomain(chartData.map(d => d.latency))} {...AXIS} tickFormatter={(v) => `${v}s`} />
                     <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value) => [`${value}s`, 'Avg latency']} />
                     {phaseLines()}
@@ -469,6 +522,7 @@ export default function ProgramChart({
                 <LineChart onClick={handleChartClick} data={freqSeries.rows} margin={MARGIN}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" vertical={false} />
                     <XAxis dataKey="date" {...AXIS} />
+                    {betweenAxis()}
                     <YAxis
                         domain={countAxisDomain(chartData.map(d => showingRate ? d.rate : d.frequency))}
                         {...AXIS}
@@ -508,6 +562,7 @@ export default function ProgramChart({
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" vertical={false} />
                     <XAxis dataKey="date" {...AXIS} />
+                    {betweenAxis()}
                     <YAxis domain={countAxisDomain(chartData.map(d => d.duration))} {...AXIS} tickFormatter={(v) => `${v}m`} />
                     <Tooltip contentStyle={TOOLTIP_STYLE} formatter={(value) => [`${value} min`, 'Duration']} />
                     {phaseLines(2.5, true)}
@@ -529,6 +584,7 @@ export default function ProgramChart({
                 <LineChart onClick={handleChartClick} data={taSeries.rows} margin={MARGIN}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" vertical={false} />
                     <XAxis dataKey="date" {...AXIS} />
+                    {betweenAxis()}
                     <YAxis domain={PERCENT_DOMAIN} {...AXIS} tickFormatter={(v) => `${v}%`} />
                     <Tooltip
                         contentStyle={TOOLTIP_STYLE}
@@ -562,6 +618,7 @@ export default function ProgramChart({
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" vertical={false} />
                 <XAxis dataKey="date" {...AXIS} />
+                    {betweenAxis()}
                 <YAxis domain={PERCENT_DOMAIN} {...AXIS} tickFormatter={(v) => `${v}%`} />
                 <Tooltip
                     contentStyle={TOOLTIP_STYLE}

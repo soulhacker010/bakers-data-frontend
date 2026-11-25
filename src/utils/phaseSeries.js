@@ -24,8 +24,13 @@
  * no phase line placed, the original key is returned untouched so a chart
  * without phases is completely unaffected.
  *
- * A phase line sits on the first day of its new phase (see `resolvePhaseLines`),
- * so that day belongs to the phase the line opens, not the one it closes.
+ * Which side of the break the boundary day falls on depends on the kind of
+ * line. A clinician-placed line sits on the first day of its new phase (see
+ * `resolvePhaseLines`), so that day belongs to the phase the line opens. An
+ * automatic mastery line carries `breakAfter`: it sits on the OLD target's
+ * last session, so its day belongs to the phase the line closes, and the break
+ * falls after it. One rule for both was how a mastered target's final point
+ * ended up drawn as the new target's first (Dena, 29 Nov 2026).
  */
 export function phaseSeries(rows, phaseLines, dataKey) {
     const data = Array.isArray(rows) ? rows : []
@@ -36,8 +41,14 @@ export function phaseSeries(rows, phaseLines, dataKey) {
     // there is nothing before it to separate from.
     const boundaries = [...new Set(
         lines
-            .map((line) => data.findIndex((row) => row.date === line.dateLabel))
-            .filter((index) => index > 0)
+            .map((line) => {
+                const at = data.findIndex((row) => row.date === line.dateLabel)
+                if (at < 0) return -1
+                return line.breakAfter ? at + 1 : at
+            })
+            // Index 0 opens no phase because nothing comes before it, and a
+            // break past the last row separates its dot from nothing.
+            .filter((index) => index > 0 && index < data.length)
     )].sort((a, b) => a - b)
 
     if (!boundaries.length) {
