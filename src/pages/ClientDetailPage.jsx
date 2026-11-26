@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { visiblePrograms, archivedPrograms as archivedProgramsOf } from '../utils/programLists'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { DashboardLayout } from '../components/layout'
 import { getClient, deleteClient } from '../services/clients'
@@ -189,8 +190,8 @@ export default function ClientDetailPage() {
                 // Split active vs. archived so the normal workflow only shows
                 // active programs, while archived (mastered-out) ones remain
                 // reachable under the Archived filter.
-                setClientPrograms(programsData.filter(p => p.is_active !== false))
-                setArchivedPrograms(programsData.filter(p => p.is_active === false))
+                setClientPrograms(visiblePrograms(programsData))
+                setArchivedPrograms(archivedProgramsOf(programsData))
                 setClientSessions(sessionsData)
                 setMasteryData(masteryRes)
             } catch (err) {

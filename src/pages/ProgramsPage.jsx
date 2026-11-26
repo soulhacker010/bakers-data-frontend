@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { visiblePrograms, archivedPrograms as archivedProgramsOf } from '../utils/programLists'
 import { useNavigate } from 'react-router-dom'
 import { DashboardLayout } from '../components/layout'
 import { Button } from '../components/ui'
@@ -31,8 +32,8 @@ export default function ProgramsPage() {
                 ])
                 // Keep active and archived (inactive) programs separate so the
                 // default view stays clean while archived ones remain findable.
-                setPrograms(programsData.filter(p => p.is_active !== false))
-                setArchivedPrograms(programsData.filter(p => p.is_active === false))
+                setPrograms(visiblePrograms(programsData))
+                setArchivedPrograms(archivedProgramsOf(programsData))
                 setClients(clientsData)
             } catch (err) {
                 toast.error('Failed to load programs')
