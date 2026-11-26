@@ -8,6 +8,7 @@ import { getTaskSteps, createTaskStep, updateTaskStep, deleteTaskStep } from '..
 import { Plus, Edit3, Trash2, Target, ListChecks, Check, X, GripVertical } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
 import { measurementBadgeLabel } from '../../utils/measurement'
+import { masteryCriteriaSentence } from '../../utils/programSetup'
 
 // Interval-style measurement methods (need an interval length + count).
 const INTERVAL_METHODS = ['partial_interval', 'whole_interval', 'momentary_time_sampling']
@@ -93,6 +94,8 @@ function ItemModal({ isOpen, onClose, onSave, item, type }) {
     // so it has to be reachable from the page where targets are revisited, not
     // only from the one where the program was first created (Dena, 22 Sept 2026).
     const [masteryThreshold, setMasteryThreshold] = useState(80)
+    const [masteryUnit, setMasteryUnit] = useState('percent')
+    const [masteryDirection, setMasteryDirection] = useState('')
     const [masterySessions, setMasterySessions] = useState(3)
     const [saving, setSaving] = useState(false)
 
@@ -107,6 +110,8 @@ function ItemModal({ isOpen, onClose, onSave, item, type }) {
             setIntervalSeconds(secs)
             setObservationMinutes(Math.max(1, Math.round((count * secs) / 60)))
             setMasteryThreshold(item.mastery_threshold ?? 80)
+            setMasteryUnit(item.mastery_unit || 'percent')
+            setMasteryDirection(item.mastery_direction || '')
             setMasterySessions(item.mastery_consecutive_sessions ?? 3)
         } else {
             setName('')
@@ -116,6 +121,8 @@ function ItemModal({ isOpen, onClose, onSave, item, type }) {
             setIntervalSeconds(30)
             setObservationMinutes(10)
             setMasteryThreshold(80)
+            setMasteryUnit('percent')
+            setMasteryDirection('')
             setMasterySessions(3)
         }
     }, [item])
@@ -138,11 +145,15 @@ function ItemModal({ isOpen, onClose, onSave, item, type }) {
                     // empty string => clear the override (inherit program default)
                     measurement_type: measurementType || null,
                     mastery_threshold: Number(masteryThreshold),
+                    mastery_unit: masteryUnit,
+                    // Empty means automatic: the direction follows the program
+                    // type, acquisition up, reduction down.
+                    mastery_direction: masteryDirection || null,
                     mastery_consecutive_sessions: Number(masterySessions),
                     // Kept in step with the numbers above. It is prose shown on
                     // reports, and left alone it goes stale and contradicts the
                     // criteria the target is actually judged against.
-                    mastery_criteria: `${Number(masteryThreshold)}% accuracy over ${Number(masterySessions)} consecutive sessions`,
+                    mastery_criteria: masteryCriteriaSentence(Number(masteryThreshold), Number(masterySessions), masteryUnit, masteryDirection || null),
                 }
                 if (INTERVAL_METHODS.includes(measurementType)) {
                     data.interval_seconds = Number(intervalSeconds)
@@ -221,13 +232,13 @@ function ItemModal({ isOpen, onClose, onSave, item, type }) {
                                 <div className="grid grid-cols-2 gap-3">
                                     <div>
                                         <label htmlFor="target-mastery-threshold" className="block text-sm font-medium text-gray-700 mb-2">
-                                            Mastery threshold (%)
+                                            Mastery threshold ({masteryUnit === 'count' ? 'per session' : masteryUnit === 'seconds' ? 'seconds' : '%'})
                                         </label>
                                         <input
                                             id="target-mastery-threshold"
                                             type="number"
                                             min={0}
-                                            max={100}
+                                            max={masteryUnit === 'percent' ? 100 : undefined}
                                             value={masteryThreshold}
                                             onChange={(e) => setMasteryThreshold(e.target.value)}
                                             className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#159DB3] focus:border-transparent"
@@ -245,6 +256,36 @@ function ItemModal({ isOpen, onClose, onSave, item, type }) {
                                             onChange={(e) => setMasterySessions(e.target.value)}
                                             className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#159DB3] focus:border-transparent"
                                         />
+                                    </div>
+                                    <div>
+                                        <label htmlFor="target-mastery-unit" className="block text-sm font-medium text-gray-700 mb-2">
+                                            Measured in
+                                        </label>
+                                        <select
+                                            id="target-mastery-unit"
+                                            value={masteryUnit}
+                                            onChange={(e) => setMasteryUnit(e.target.value)}
+                                            className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#159DB3] focus:border-transparent"
+                                        >
+                                            <option value="percent">Percent correct</option>
+                                            <option value="count">Count per session</option>
+                                            <option value="seconds">Seconds</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label htmlFor="target-mastery-direction" className="block text-sm font-medium text-gray-700 mb-2">
+                                            Mastered when
+                                        </label>
+                                        <select
+                                            id="target-mastery-direction"
+                                            value={masteryDirection}
+                                            onChange={(e) => setMasteryDirection(e.target.value)}
+                                            className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#159DB3] focus:border-transparent"
+                                        >
+                                            <option value="">Automatic (by program type)</option>
+                                            <option value="above">At or above the threshold</option>
+                                            <option value="below">At or below the threshold</option>
+                                        </select>
                                     </div>
                                     <p className="col-span-2 text-xs text-gray-400">
                                         The run must be consecutive. Changing either applies to the sessions already recorded.

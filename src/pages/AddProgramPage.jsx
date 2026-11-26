@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { programPayload, INTERVAL_CHOICES } from '../utils/programSetup'
 import { useNavigate, useParams, Link } from 'react-router-dom'
 import { DashboardLayout } from '../components/layout'
 import { Button, Input, Card } from '../components/ui'
@@ -43,6 +44,11 @@ export default function AddProgramPage() {
         description: '',
         mastery_criteria: ''
     })
+
+    // Interval settings for a program set up as interval recording; they
+    // become the default every new target inherits.
+    const [intervalSeconds, setIntervalSeconds] = useState(30)
+    const [observationMinutes, setObservationMinutes] = useState(10)
 
     // Targets state - defaults will be updated when settings are loaded
     const [targets, setTargets] = useState([])
@@ -142,7 +148,7 @@ export default function AddProgramPage() {
 
         try {
             // Create the program first
-            const program = await createProgram(parseInt(clientId), formData)
+            const program = await createProgram(parseInt(clientId), programPayload(formData, { intervalSeconds, observationMinutes }))
 
             // Then create all targets for this program
             for (const target of targets) {
@@ -205,7 +211,12 @@ export default function AddProgramPage() {
         { value: 'trial', label: 'Trial-Based', description: 'Correct/incorrect responses with prompts' },
         { value: 'frequency', label: 'Frequency', description: 'Count occurrences of behavior' },
         { value: 'duration', label: 'Duration', description: 'Time duration of behavior' },
-        { value: 'task_analysis', label: 'Task Analysis', description: 'Multi-step skills with prompt levels per step' }
+        { value: 'task_analysis', label: 'Task Analysis', description: 'Multi-step skills with prompt levels per step' },
+        // Display choices: stored as a frequency program carrying a
+        // measurement default every new target inherits. The data model's
+        // four program types stay untouched; see utils/programSetup.js.
+        { value: 'partial_interval', label: 'Partial Interval', description: 'Behavior present during any part of each interval' },
+        { value: 'whole_interval', label: 'Whole Interval', description: 'Behavior present for the entire interval' }
     ]
 
     // If no client loaded, show error
@@ -416,6 +427,40 @@ export default function AddProgramPage() {
                                     </label>
                                 ))}
                             </div>
+
+                            {INTERVAL_CHOICES.includes(formData.data_type) && (
+                                <div className="mt-3 p-4 rounded-xl bg-gray-50 border border-gray-200 grid grid-cols-2 gap-3">
+                                    <div>
+                                        <label htmlFor="program-interval-seconds" className="block text-sm font-medium text-gray-700 mb-2">
+                                            Interval length (sec)
+                                        </label>
+                                        <input
+                                            id="program-interval-seconds"
+                                            type="number"
+                                            min="1"
+                                            value={intervalSeconds}
+                                            onChange={(e) => setIntervalSeconds(e.target.value)}
+                                            className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#159DB3] focus:border-transparent"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label htmlFor="program-observation-minutes" className="block text-sm font-medium text-gray-700 mb-2">
+                                            Observation (min)
+                                        </label>
+                                        <input
+                                            id="program-observation-minutes"
+                                            type="number"
+                                            min="1"
+                                            value={observationMinutes}
+                                            onChange={(e) => setObservationMinutes(e.target.value)}
+                                            className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#159DB3] focus:border-transparent"
+                                        />
+                                    </div>
+                                    <p className="col-span-2 text-xs text-gray-500">
+                                        Every new target under this program starts with this interval setup. A target can still be changed on its own.
+                                    </p>
+                                </div>
+                            )}
                         </div>
 
                         {/* Description */}

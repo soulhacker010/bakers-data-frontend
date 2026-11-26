@@ -4,6 +4,7 @@
 import { useState, useEffect } from 'react'
 import { getTargets, updateTarget, deleteTarget } from '../../services/targets'
 import { measurementBadgeLabel } from '../../utils/measurement'
+import { criteriaLabel, valueLine } from '../../utils/programSetup'
 import { Target, CheckCircle2, Clock, Pause, MoreVertical, Trash2, Edit2 } from 'lucide-react'
 
 // Status badge component
@@ -96,7 +97,7 @@ function TargetItem({ target, onUpdate, onDelete, onEdit, showActions = true }) 
                     <StatusBadge status={target.status} />
                 </div>
                 <div className="flex items-center gap-3 text-xs text-gray-500">
-                    <span>{target.mastery_threshold}% × {target.mastery_consecutive_sessions} sessions</span>
+                    <span>{criteriaLabel(target)}</span>
                     {methodLabel && (
                         <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-[#E0F4F7] text-[#0E7C8F] font-medium">
                             {methodLabel}
@@ -299,7 +300,7 @@ export default function TargetsList({ programId, onTargetSelect, selectedTargetI
                                 {target.name}
                             </p>
                             <p className={`text-xs ${selectedTargetId === target.id ? 'text-white/70' : 'text-gray-500'}`}>
-                                {target.current_accuracy.toFixed(0)}% accuracy
+                                {valueLine(target, target.current_accuracy)}
                             </p>
                         </div>
                     </button>

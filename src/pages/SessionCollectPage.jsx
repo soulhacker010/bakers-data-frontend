@@ -1,9 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { valueShort } from '../utils/programSetup'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { getClient } from '../services/clients'
 import { getProgram, getPrograms } from '../services/programs'
 import { getTargets } from '../services/targets'
-import { unavailableTargetsNotice, collectableTargets } from '../utils/targetAvailability'
+import { unavailableTargetsNotice, collectableTargets  } from '../utils/targetAvailability'
 import { pauseSession, resumeSession } from '../services/sessions'
 import { useToast } from '../context/ToastContext'
 import { useAuth } from '../context/AuthContext'
@@ -1131,7 +1132,7 @@ export default function SessionCollectPage() {
                                                                     </span>
                                                                 )}
                                                                 <span className={`ml-auto text-xs ${target.status === 'mastered' ? 'text-green-600' : 'text-gray-400'}`}>
-                                                                    {target.current_accuracy.toFixed(0)}%
+                                                                    {valueShort(target, target.current_accuracy)}
                                                                 </span>
                                                             </button>
                                                         ))}
