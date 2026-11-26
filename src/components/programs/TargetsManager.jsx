@@ -206,6 +206,7 @@ function ItemModal({ isOpen, onClose, onSave, item, type }) {
                                         onChange={(e) => setStatus(e.target.value)}
                                         className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#159DB3] focus:border-transparent"
                                     >
+                                        <option value="baseline">Baseline probe - Measured before treatment begins</option>
                                         <option value="active">Active - Visible to therapists</option>
                                         <option value="on-hold">On Hold - Saved for later (hidden from therapists)</option>
                                     </select>

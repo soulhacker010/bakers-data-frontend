@@ -3,7 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { getClient } from '../services/clients'
 import { getProgram, getPrograms } from '../services/programs'
 import { getTargets } from '../services/targets'
-import { unavailableTargetsNotice } from '../utils/targetAvailability'
+import { unavailableTargetsNotice, collectableTargets } from '../utils/targetAvailability'
 import { pauseSession, resumeSession } from '../services/sessions'
 import { useToast } from '../context/ToastContext'
 import { useAuth } from '../context/AuthContext'
@@ -720,7 +720,10 @@ export default function SessionCollectPage() {
             if (!client?.id) return
             try {
                 const allPrograms = await getPrograms({ clientId: client.id })
-                setPrograms(allPrograms)
+                // An on-hold program stays visible on the program pages but
+                // is paused here: on hold means the team decided not to run
+                // it, and the API refuses its data anyway.
+                setPrograms(allPrograms.filter(p => p.is_active !== false))
             } catch (err) {
                 console.error('Failed to load programs:', err)
             }
@@ -734,8 +737,10 @@ export default function SessionCollectPage() {
             if (!program?.id) return
             try {
                 const programTargets = await getTargets(program.id)
-                // Filter to only show 'active' targets during session (hide 'on-hold', 'mastered', etc.)
-                const activeTargets = programTargets.filter(t => t.status === 'active')
+                // Only collectable statuses appear in a session: active and
+                // baseline. A baseline probe is collected like anything else,
+                // it is simply the before picture.
+                const activeTargets = collectableTargets(programTargets)
                 setTargets(activeTargets)
                 // Held from every target, not the active ones, because the whole
                 // point is to account for the ones that are missing from the list.
@@ -1120,6 +1125,11 @@ export default function SessionCollectPage() {
                                                             >
                                                                 <Target size={14} className={selectedTarget?.id === target.id ? 'text-[#159DB3]' : 'text-gray-400'} />
                                                                 <span className="truncate text-sm">{target.name}</span>
+                                                                {target.status === 'baseline' && (
+                                                                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wide bg-amber-100 text-amber-700">
+                                                                        Baseline
+                                                                    </span>
+                                                                )}
                                                                 <span className={`ml-auto text-xs ${target.status === 'mastered' ? 'text-green-600' : 'text-gray-400'}`}>
                                                                     {target.current_accuracy.toFixed(0)}%
                                                                 </span>

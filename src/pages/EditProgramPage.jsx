@@ -25,6 +25,7 @@ const dataTypeOptions = [
 const statusOptions = [
     { value: 'active', label: 'Active' },
     { value: 'maintenance', label: 'Maintenance (keep probing)' },
+    { value: 'on-hold', label: 'On hold (paused, stays in the list)' },
     { value: 'mastered', label: 'Mastered (met goal)' },
     { value: 'archived', label: 'Archived (removed)' },
 ]

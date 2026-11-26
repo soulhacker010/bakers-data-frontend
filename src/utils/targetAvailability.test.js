@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { unavailableTargetsNotice } from './targetAvailability'
+import { unavailableTargetsNotice, collectableTargets } from './targetAvailability'
 
 /**
  * Dena (BCBA, Cor Behavioral), 3 Sept 2026:
@@ -58,5 +58,35 @@ describe('unavailableTargetsNotice', () => {
 
         expect(notice).not.toBeNull()
         expect(notice.title).toMatch(/no targets/i)
+    })
+})
+
+
+describe('collectableTargets', () => {
+    // Coordinator via Dena, 29 Nov 2026: new targets get a baseline probe
+    // status. Baseline is measured, that is its entire point, so it collects
+    // alongside active. Everything else stays off the session screen.
+    it('collects active and baseline, and nothing else', () => {
+        const picked = collectableTargets([
+            { id: 1, status: 'active' },
+            { id: 2, status: 'baseline' },
+            { id: 3, status: 'mastered' },
+            { id: 4, status: 'on-hold' },
+            { id: 5, status: 'maintenance' },
+        ])
+        expect(picked.map((t) => t.id)).toEqual([1, 2])
+    })
+
+    it('treats an unfamiliar status as not collectable', () => {
+        expect(collectableTargets([{ id: 9, status: 'archived' }])).toEqual([])
+    })
+})
+
+describe('unavailableTargetsNotice, when a baseline target is present', () => {
+    it('says nothing, because there is something to collect', () => {
+        expect(unavailableTargetsNotice([
+            { status: 'baseline' },
+            { status: 'mastered' },
+        ])).toBeNull()
     })
 })

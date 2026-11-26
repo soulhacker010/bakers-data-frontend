@@ -11,6 +11,7 @@ function StatusBadge({ status }) {
     const styles = {
         active: 'bg-blue-50 text-blue-600 border-blue-200',
         mastered: 'bg-green-50 text-green-600 border-green-200',
+        baseline: 'bg-amber-50 text-amber-700 border-amber-200',
         'on-hold': 'bg-yellow-50 text-yellow-600 border-yellow-200',
         maintenance: 'bg-purple-50 text-purple-600 border-purple-200'
     }
@@ -18,6 +19,7 @@ function StatusBadge({ status }) {
     const icons = {
         active: <Clock size={12} />,
         mastered: <CheckCircle2 size={12} />,
+        baseline: <Clock size={12} />,
         'on-hold': <Pause size={12} />,
         maintenance: <Target size={12} />
     }
@@ -25,6 +27,7 @@ function StatusBadge({ status }) {
     const labels = {
         active: 'Active',
         mastered: 'Mastered',
+        baseline: 'Baseline',
         'on-hold': 'On Hold',
         maintenance: 'Maintenance'
     }
@@ -79,7 +82,9 @@ function TargetItem({ target, onUpdate, onDelete, onEdit, showActions = true }) 
                 ? 'bg-green-100 text-green-600'
                 : target.status === 'on-hold'
                     ? 'bg-yellow-100 text-yellow-600'
-                    : 'bg-[#E0F4F7] text-[#159DB3]'
+                    : target.status === 'baseline'
+                        ? 'bg-amber-100 text-amber-700'
+                        : 'bg-[#E0F4F7] text-[#159DB3]'
                 }`}>
                 <Target size={20} />
             </div>
@@ -178,6 +183,7 @@ export default function TargetsList({ programId, onTargetSelect, selectedTargetI
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState(null)
     const [editingTarget, setEditingTarget] = useState(null)
+    const [showMastered, setShowMastered] = useState(false)
     const [editForm, setEditForm] = useState({ name: '', description: '' })
 
     useEffect(() => {
@@ -348,8 +354,11 @@ export default function TargetsList({ programId, onTargetSelect, selectedTargetI
                 </div>
             )}
 
+            {/* Mastered targets are finished work: on every graph and report,
+                reachable here, but out of the list the team scans every day
+                (coordinator via Dena, 29 Nov 2026). */}
             <div className="space-y-2">
-                {targets.map(target => (
+                {targets.filter(t => t.status !== 'mastered').map(target => (
                     <TargetItem
                         key={target.id}
                         target={target}
@@ -359,6 +368,35 @@ export default function TargetsList({ programId, onTargetSelect, selectedTargetI
                     />
                 ))}
             </div>
+
+            {targets.some(t => t.status === 'mastered') && (
+                <div className="mt-3">
+                    <button
+                        onClick={() => setShowMastered(!showMastered)}
+                        aria-expanded={showMastered}
+                        className="w-full flex items-center gap-2 px-4 py-2.5 rounded-xl border border-green-200 bg-green-50 text-sm font-semibold text-green-700 hover:bg-green-100 transition-colors"
+                    >
+                        <CheckCircle2 size={15} />
+                        Mastered ({targets.filter(t => t.status === 'mastered').length})
+                        <span className="ml-auto text-xs font-medium text-green-600">
+                            {showMastered ? 'Hide' : 'Show'}
+                        </span>
+                    </button>
+                    {showMastered && (
+                        <div className="space-y-2 mt-2">
+                            {targets.filter(t => t.status === 'mastered').map(target => (
+                                <TargetItem
+                                    key={target.id}
+                                    target={target}
+                                    onUpdate={handleUpdate}
+                                    onDelete={handleDelete}
+                                    onEdit={handleEdit}
+                                />
+                            ))}
+                        </div>
+                    )}
+                </div>
+            )}
         </>
     )
 }

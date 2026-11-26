@@ -5,7 +5,7 @@ import { Button } from '../components/ui'
 import { getPrograms, updateProgram } from '../services/programs'
 import { getClients } from '../services/clients'
 import { useToast } from '../context/ToastContext'
-import { TrendingUp, TrendingDown, BarChart2, Target, Activity, Plus, Search, Filter, X, Archive, RotateCcw, Star } from 'lucide-react'
+import { Pause, TrendingUp, TrendingDown, BarChart2, Target, Activity, Plus, Search, Filter, X, Archive, RotateCcw, Star } from 'lucide-react'
 
 export default function ProgramsPage() {
     const navigate = useNavigate()
@@ -232,7 +232,12 @@ export default function ProgramsPage() {
                                                             Maintenance
                                                         </span>
                                                     )}
-                                                    {program.is_active === false && (
+                                                    {program.status === 'on-hold' && (
+                                                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wide bg-amber-100 text-amber-700">
+                                                            <Pause size={12} /> On Hold
+                                                        </span>
+                                                    )}
+                                                    {program.is_active === false && program.status !== 'on-hold' && (
                                                         program.status === 'mastered' ? (
                                                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold uppercase tracking-wide bg-green-100 text-green-700">
                                                                 <Star size={12} /> Mastered

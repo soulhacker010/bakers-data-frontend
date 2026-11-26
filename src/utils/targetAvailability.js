@@ -17,8 +17,16 @@
  * would be inventing a problem they do not have.
  */
 
-/** The one status that can be collected against. */
+/** The statuses that can be collected against. Baseline is measured, that
+ * is its entire point: it is the before picture the treatment data gets
+ * compared to (coordinator via Dena, 29 Nov 2026). */
 const ACTIVE = 'active'
+const BASELINE = 'baseline'
+
+export function collectableTargets(targets) {
+    const list = Array.isArray(targets) ? targets : []
+    return list.filter((t) => t?.status === ACTIVE || t?.status === BASELINE)
+}
 
 const MASTERED = 'mastered'
 const ON_HOLD = 'on-hold'
@@ -28,7 +36,7 @@ export function unavailableTargetsNotice(targets) {
 
     // Anything unrecognised counts as not collectable. The dangerous direction
     // is assuming an unfamiliar status is safe to collect against.
-    if (!list.length || list.some((t) => t?.status === ACTIVE)) return null
+    if (!list.length || collectableTargets(list).length) return null
 
     const statuses = new Set(list.map((t) => t?.status))
     const count = list.length
