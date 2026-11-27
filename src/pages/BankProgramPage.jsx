@@ -23,7 +23,7 @@ import { bankMeasurementLabel } from './BankPage'
 export default function BankProgramPage() {
     const { id } = useParams()
     const navigate = useNavigate()
-    const toast = useToast()
+    const { toast } = useToast()
     const { user } = useAuth()
 
     const [program, setProgram] = useState(null)

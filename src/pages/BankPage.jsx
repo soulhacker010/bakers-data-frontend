@@ -31,7 +31,7 @@ export function bankMeasurementLabel(program) {
 
 export default function BankPage() {
     const navigate = useNavigate()
-    const toast = useToast()
+    const { toast } = useToast()
     const { user } = useAuth()
 
     const [folders, setFolders] = useState([])
@@ -98,9 +98,17 @@ export default function BankPage() {
                         client as their own editable copy.
                     </p>
                     {canWriteBank(user) && (
-                        <p className="text-sm text-white/70 mt-3 max-w-xl">
-                            To contribute, open any program you have built and choose Save to the Bank.
-                        </p>
+                        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-4">
+                            <button
+                                onClick={() => navigate('/bank/new')}
+                                className="inline-flex items-center gap-2 px-5 py-2.5 bg-white text-[#128098] font-semibold rounded-xl hover:shadow-lg transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                            >
+                                <Plus size={16} /> Contribute a Program
+                            </button>
+                            <p className="text-sm text-white/75">
+                                or open a program you have built and choose Save to the Bank.
+                            </p>
+                        </div>
                     )}
                 </div>
             </div>

@@ -14,6 +14,7 @@ import VerifyCodePage from './pages/VerifyCodePage'
 import DashboardPage from './pages/DashboardPage'
 import BankPage from './pages/BankPage'
 import BankProgramPage from './pages/BankProgramPage'
+import BankContributePage from './pages/BankContributePage'
 import ClientsPage from './pages/ClientsPage'
 import ClientDetailPage from './pages/ClientDetailPage'
 import AddClientPage from './pages/AddClientPage'
@@ -64,6 +65,11 @@ function App() {
               <Route path="/bank" element={
                 <ProtectedRoute>
                   <BankPage />
+                </ProtectedRoute>
+              } />
+              <Route path="/bank/new" element={
+                <ProtectedRoute>
+                  <BankContributePage />
                 </ProtectedRoute>
               } />
               <Route path="/bank/programs/:id" element={
