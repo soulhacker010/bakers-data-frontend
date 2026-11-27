@@ -127,23 +127,24 @@ export default function BankProgramPage() {
                     </p>
                 </div>
 
-                {/* The three facts a reader weighs before taking it */}
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-5">
-                    <div className="bg-white border border-gray-200 rounded-2xl px-5 py-4">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">Measured as</p>
-                        <p className="font-heading text-lg font-bold text-[#128098] mt-1">{bankMeasurementLabel(program)}</p>
+                {/* The three facts a reader weighs before taking it. One row at
+                    every width: stacked on a phone they made a tower of boxes. */}
+                <div className="grid grid-cols-3 bg-white border border-gray-200 rounded-2xl mt-5 divide-x divide-gray-100">
+                    <div className="px-4 sm:px-5 py-4 min-w-0">
+                        <p className="text-sm text-gray-500">Measured as</p>
+                        <p className="font-heading text-base sm:text-lg font-bold text-[#128098] mt-0.5 break-words">{bankMeasurementLabel(program)}</p>
                     </div>
-                    <div className="bg-white border border-gray-200 rounded-2xl px-5 py-4">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">Contents</p>
-                        <p className="font-heading text-lg font-bold text-gray-900 mt-1">
+                    <div className="px-4 sm:px-5 py-4 min-w-0">
+                        <p className="text-sm text-gray-500">Contents</p>
+                        <p className="font-heading text-base sm:text-lg font-bold text-gray-900 mt-0.5">
                             {program.targets.length} {program.targets.length === 1 ? 'target' : 'targets'}
-                            {program.task_steps.length > 0 && ` · ${program.task_steps.length} steps`}
+                            {program.task_steps.length > 0 && <span className="block sm:inline">{` ${program.task_steps.length} steps`}</span>}
                         </p>
                     </div>
-                    <div className="bg-white border border-gray-200 rounded-2xl px-5 py-4">
-                        <p className="text-xs font-semibold uppercase tracking-wide text-gray-400">In use</p>
-                        <p className="font-heading text-lg font-bold text-gray-900 mt-1">
-                            {program.copies_count} {program.copies_count === 1 ? 'client copy' : 'client copies'}
+                    <div className="px-4 sm:px-5 py-4 min-w-0">
+                        <p className="text-sm text-gray-500">In use</p>
+                        <p className="font-heading text-base sm:text-lg font-bold text-gray-900 mt-0.5">
+                            {program.copies_count} {program.copies_count === 1 ? 'copy' : 'copies'}
                         </p>
                     </div>
                 </div>
@@ -160,24 +161,28 @@ export default function BankProgramPage() {
 
                 {/* Exactly what the copy carries, readable top to bottom */}
                 <div className="bg-white border border-gray-200 rounded-2xl mt-4 overflow-hidden">
-                    <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between gap-4">
+                    <div className="px-6 py-4 border-b border-gray-100">
                         <h2 className="font-heading font-semibold text-gray-900">What arrives on a client</h2>
                         {program.mastery_criteria && (
-                            <p className="text-sm text-gray-500 truncate">{program.mastery_criteria}</p>
+                            <p className="text-sm text-gray-500 mt-0.5">Mastered at {program.mastery_criteria}</p>
                         )}
                     </div>
 
                     {program.targets.length > 0 && (
                         <div className="px-6 py-4">
-                            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
-                                <TargetIcon size={13} /> Targets
+                            <p className="flex items-center gap-2 text-sm font-medium text-gray-500">
+                                <TargetIcon size={14} /> Targets
                             </p>
                             <div className="mt-1 divide-y divide-gray-100">
                                 {program.targets.map((t, i) => (
-                                    <div key={t.id} className="py-3 flex items-center gap-4">
+                                    <div key={t.id} className="py-3 flex items-start sm:items-center gap-4">
                                         <span className="w-7 h-7 rounded-lg bg-[#E0F4F7] text-[#128098] text-xs font-bold flex items-center justify-center shrink-0">{i + 1}</span>
-                                        <p className="font-medium text-gray-900 break-words flex-1 min-w-0">{t.name}</p>
-                                        <p className="text-xs font-medium text-gray-500 whitespace-nowrap">{criteriaLabel(t)}</p>
+                                        {/* Criteria sit under the name on a phone and beside it on
+                                            wider screens, so the name never wraps to make room. */}
+                                        <div className="flex-1 min-w-0 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 sm:gap-4">
+                                            <p className="font-medium text-gray-900 break-words">{t.name}</p>
+                                            <p className="text-xs font-medium text-gray-500 sm:whitespace-nowrap">{criteriaLabel(t)}</p>
+                                        </div>
                                     </div>
                                 ))}
                             </div>
@@ -186,8 +191,8 @@ export default function BankProgramPage() {
 
                     {program.task_steps.length > 0 && (
                         <div className="px-6 py-4 border-t border-gray-100">
-                            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-gray-400">
-                                <ListChecks size={13} /> Task steps
+                            <p className="flex items-center gap-2 text-sm font-medium text-gray-500">
+                                <ListChecks size={14} /> Task steps
                             </p>
                             <ol className="mt-2 space-y-1.5 text-sm text-gray-700">
                                 {program.task_steps.map((step, i) => (

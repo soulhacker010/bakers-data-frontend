@@ -74,18 +74,20 @@ describe('criteriaLabel', () => {
         })).toBe('80% × 3 sessions')
     })
 
-    it('shows the direction symbol only when the target states one', () => {
+    it('says the direction in words, only when the target states one', () => {
+        // Words, not the ≤ and ≥ symbols: the app's Nexa face has no glyph for
+        // them and the browser's fallback drew a tiny mark that read as "s10%".
         expect(criteriaLabel({
             mastery_threshold: 5, mastery_consecutive_sessions: 3,
             mastery_unit: 'count', mastery_direction: 'below',
-        })).toBe('≤5 a session × 3 sessions')
+        })).toBe('at most 5 a session × 3 sessions')
     })
 
     it('writes seconds compactly', () => {
         expect(criteriaLabel({
             mastery_threshold: 120, mastery_consecutive_sessions: 3,
             mastery_unit: 'seconds', mastery_direction: 'above',
-        })).toBe('≥120s × 3 sessions')
+        })).toBe('at least 120s × 3 sessions')
     })
 })
 

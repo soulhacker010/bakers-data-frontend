@@ -41,11 +41,18 @@ export default function BankPage() {
     const [subfolder, setSubfolder] = useState('All')
     const [query, setQuery] = useState('')
     const [loading, setLoading] = useState(true)
+    // The first few names in each folder, so the shelf front shows what it
+    // holds instead of a bar that measured nothing anyone asked about.
+    const [previews, setPreviews] = useState({})
 
     useEffect(() => {
         const load = async () => {
             try {
-                setFolders(await getBankFolders())
+                const [fs, all] = await Promise.all([getBankFolders(), getBankPrograms({ limit: 200 })])
+                setFolders(fs)
+                const byFolder = {}
+                for (const p of all.items) (byFolder[p.folder_id] ||= []).push(p.name)
+                setPreviews(byFolder)
             } catch (err) {
                 toast.error(err.message || 'Could not load the program bank')
             } finally {
@@ -78,25 +85,21 @@ export default function BankPage() {
 
     const subfolders = ['All', ...new Set(programs.map((p) => p.subfolder).filter(Boolean))]
     const visible = programs.filter((p) => subfolder === 'All' || p.subfolder === subfolder)
-    const maxCount = Math.max(1, ...folders.map((f) => f.program_count))
     const searching = query.trim().length > 0
 
     return (
         <DashboardLayout>
             {/* Page header, same band every page wears */}
             <div className="bg-gradient-to-r from-[#159DB3] to-[#214B9D] text-white">
-                <div className="px-6 py-8 max-w-screen-xl mx-auto flex flex-wrap items-end justify-between gap-4">
-                    <div>
-                        <p className="text-xs font-semibold tracking-[0.2em] uppercase text-white/80">Shared resources</p>
-                        <h1 className="font-heading text-3xl font-bold mt-1">Program Bank</h1>
-                        <p className="text-white/80 mt-1 max-w-xl">
-                            The practice's shelf of programs. Read one in full, then place it on a
-                            client as their own editable copy.
-                        </p>
-                    </div>
+                <div className="px-6 py-8 max-w-screen-xl mx-auto">
+                    <h1 className="font-heading text-3xl font-bold">Program Bank</h1>
+                    <p className="text-white/85 mt-1 max-w-xl">
+                        The practice's shelf of programs. Read one in full, then place it on a
+                        client as their own editable copy.
+                    </p>
                     {canWriteBank(user) && (
-                        <p className="text-sm text-white/80">
-                            Contribute from any program's page: open it and choose Save to the Bank.
+                        <p className="text-sm text-white/70 mt-3 max-w-xl">
+                            To contribute, open any program you have built and choose Save to the Bank.
                         </p>
                     )}
                 </div>
@@ -122,32 +125,54 @@ export default function BankPage() {
                     </div>
                 ) : !folder && !searching ? (
                     /* ---------- The shelf front: folders ---------- */
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mt-6">
-                        {folders.map((f) => (
-                            <button
-                                key={f.id}
-                                onClick={() => openFolder(f)}
-                                className="text-left bg-white border border-gray-200 rounded-2xl p-5 hover:border-[#159DB3] hover:shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3]"
-                            >
-                                <p className="font-heading font-semibold text-gray-900 break-words">{f.name}</p>
-                                <p className="text-sm text-gray-500 mt-0.5">
-                                    {f.program_count} {f.program_count === 1 ? 'program' : 'programs'}
-                                </p>
-                                <div className="h-1 rounded-full bg-[#E0F4F7] mt-4 overflow-hidden">
-                                    <div
-                                        className="h-full bg-[#159DB3]"
-                                        style={{ width: `${Math.round(100 * f.program_count / maxCount)}%` }}
-                                    />
+                    <>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-6">
+                            {folders.filter((f) => f.program_count > 0).map((f) => (
+                                <button
+                                    key={f.id}
+                                    onClick={() => openFolder(f)}
+                                    className="text-left bg-white border border-gray-200 rounded-2xl p-5 hover:border-[#159DB3] hover:shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3] flex flex-col"
+                                >
+                                    <div className="flex items-baseline justify-between gap-3">
+                                        <p className="font-heading font-semibold text-gray-900 break-words">{f.name}</p>
+                                        <span className="text-sm font-semibold text-[#128098] whitespace-nowrap">{f.program_count}</span>
+                                    </div>
+                                    <ul className="mt-3 space-y-1.5 text-sm text-gray-600">
+                                        {(previews[f.id] || []).slice(0, 3).map((name) => (
+                                            <li key={name} className="truncate">{name}</li>
+                                        ))}
+                                    </ul>
+                                    {f.program_count > 3 && (
+                                        <p className="text-sm text-gray-400 mt-1.5">and {f.program_count - 3} more</p>
+                                    )}
+                                </button>
+                            ))}
+                        </div>
+
+                        {folders.some((f) => f.program_count === 0) && (
+                            <div className="mt-8">
+                                <p className="text-sm font-medium text-gray-500">Waiting for their first program</p>
+                                <div className="flex flex-wrap gap-2 mt-2">
+                                    {folders.filter((f) => f.program_count === 0).map((f) => (
+                                        <button
+                                            key={f.id}
+                                            onClick={() => openFolder(f)}
+                                            className="px-4 py-2 rounded-full border border-dashed border-gray-300 text-sm text-gray-500 hover:border-[#159DB3] hover:text-[#128098] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3]"
+                                        >
+                                            {f.name}
+                                        </button>
+                                    ))}
                                 </div>
-                            </button>
-                        ))}
+                            </div>
+                        )}
+
                         {folders.length === 0 && (
-                            <div className="col-span-full py-16 text-center">
+                            <div className="py-16 text-center">
                                 <Library size={32} className="mx-auto text-gray-300 mb-2" />
                                 <p className="text-gray-500">The bank has no folders yet.</p>
                             </div>
                         )}
-                    </div>
+                    </>
                 ) : (
                     /* ---------- Inside a folder, or search results ---------- */
                     <div className="mt-6">

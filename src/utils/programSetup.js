@@ -62,18 +62,22 @@ export function masteryCriteriaSentence(threshold, sessions, unit = 'percent', d
 
 /**
  * The short criteria line on target cards: "80% x 3 sessions",
- * "<=5 a session x 3 sessions". The direction symbol appears only when the
- * target states a direction; a silent target reads as it always has.
+ * "at most 5 a session x 3 sessions". The direction appears only when the
+ * target states one; a silent target reads as it always has.
+ *
+ * Words rather than the less-than-or-equal and greater-than-or-equal signs:
+ * the app's Nexa face has no glyph for them, and the browser's fallback drew
+ * a mark so small that "at most 10%" read on screen as "s10%".
  */
 export function criteriaLabel(target) {
     const t = target?.mastery_threshold
     const n = target?.mastery_consecutive_sessions
     const unit = target?.mastery_unit || 'percent'
-    const sym = target?.mastery_direction === 'below' ? '≤'
-        : target?.mastery_direction === 'above' ? '≥' : ''
-    const figure = unit === 'count' ? `${sym}${t} a session`
-        : unit === 'seconds' ? `${sym}${t}s`
-            : `${sym}${t}%`
+    const lead = target?.mastery_direction === 'below' ? 'at most '
+        : target?.mastery_direction === 'above' ? 'at least ' : ''
+    const figure = unit === 'count' ? `${lead}${t} a session`
+        : unit === 'seconds' ? `${lead}${t}s`
+            : `${lead}${t}%`
     return `${figure} × ${n} sessions`
 }
 
