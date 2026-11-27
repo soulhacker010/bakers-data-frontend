@@ -3,11 +3,12 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { DashboardLayout } from '../components/layout'
 import { Button, Input, Select, Card, ConfirmModal } from '../components/ui'
 import { getProgram, updateProgram, deleteProgram } from '../services/programs'
+import { getBankFolders, saveProgramToBank, canWriteBank } from '../services/bank'
+import { useAuth } from '../context/AuthContext'
 import { getClient } from '../services/clients'
-import { ArrowLeft, Check, Archive } from 'lucide-react'
+import { Library, ArrowLeft, Check, Archive } from 'lucide-react'
 import { useToast } from '../context/ToastContext'
 import TargetsManager from '../components/programs/TargetsManager'
-import { useAuth } from '../context/AuthContext'
 import { canSuperviseData } from '../utils/permissions'
 
 const programTypeOptions = [
@@ -34,6 +35,7 @@ export default function EditProgramPage() {
     const { id } = useParams()
     const navigate = useNavigate()
     const { toast } = useToast()
+    const { user: authUser } = useAuth()
 
     const [program, setProgram] = useState(null)
     const [client, setClient] = useState(null)
@@ -49,6 +51,13 @@ export default function EditProgramPage() {
     const [saving, setSaving] = useState(false)
     const [saved, setSaved] = useState(false)
     const [showDeleteModal, setShowDeleteModal] = useState(false)
+    // Saving onto the program bank shelf: a snapshot of this program's
+    // clinical design, stripped of everything about this child.
+    const [showBankModal, setShowBankModal] = useState(false)
+    const [bankFolders, setBankFolders] = useState([])
+    const [bankFolderId, setBankFolderId] = useState('')
+    const [bankSubfolder, setBankSubfolder] = useState('')
+    const [savingToBank, setSavingToBank] = useState(false)
     const { user } = useAuth()
     // Archiving a programme takes its graph out of daily collection, so it
     // sits with supervision rather than with whoever happens to be recording.
@@ -227,6 +236,26 @@ export default function EditProgramPage() {
                         </div>
 
                         <div className="flex items-center justify-between pt-4 border-t border-gray-100">
+                            {canWriteBank(authUser) && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    onClick={async () => {
+                                        try {
+                                            const folders = await getBankFolders()
+                                            setBankFolders(folders)
+                                            setBankFolderId(folders[0]?.id ?? '')
+                                            setShowBankModal(true)
+                                        } catch (err) {
+                                            toast.error(err.message || 'Could not load the bank folders')
+                                        }
+                                    }}
+                                    className="text-[#128098] hover:text-[#0E8499] hover:bg-[#E0F4F7]"
+                                    icon={<Library size={18} />}
+                                >
+                                    Save to the Bank
+                                </Button>
+                            )}
                             {canArchive ? (
                                 <Button
                                     type="button"
@@ -285,6 +314,64 @@ export default function EditProgramPage() {
             </div>
 
             {/* Delete Confirmation Modal */}
+            {showBankModal && (
+                <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+                    <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+                        <h3 className="font-heading text-lg font-bold text-gray-900">Save to the Program Bank</h3>
+                        <p className="text-sm text-gray-500 mt-1 mb-4">
+                            A snapshot of this program's design goes on the shared shelf, credited to
+                            you. Nothing about this client crosses over.
+                        </p>
+                        <label htmlFor="bank-folder" className="block text-sm font-medium text-gray-700 mb-1">Folder</label>
+                        <select
+                            id="bank-folder"
+                            value={bankFolderId}
+                            onChange={(e) => setBankFolderId(e.target.value)}
+                            className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#159DB3] focus:border-transparent"
+                        >
+                            {bankFolders.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
+                        </select>
+                        <label htmlFor="bank-subfolder" className="block text-sm font-medium text-gray-700 mb-1 mt-4">Subfolder label (optional)</label>
+                        <input
+                            id="bank-subfolder"
+                            type="text"
+                            value={bankSubfolder}
+                            onChange={(e) => setBankSubfolder(e.target.value)}
+                            placeholder="e.g., Labeling"
+                            className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#159DB3] focus:border-transparent"
+                        />
+                        <div className="flex justify-end gap-3 mt-5">
+                            <button
+                                type="button"
+                                onClick={() => setShowBankModal(false)}
+                                className="px-4 py-2 text-gray-600 font-medium hover:text-gray-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3] rounded"
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                disabled={savingToBank || !bankFolderId}
+                                onClick={async () => {
+                                    setSavingToBank(true)
+                                    try {
+                                        const shelf = await saveProgramToBank(id, { folderId: Number(bankFolderId), subfolder: bankSubfolder.trim() })
+                                        setShowBankModal(false)
+                                        toast.success(`Saved to the bank: ${shelf.name}`)
+                                    } catch (err) {
+                                        toast.error(err.message || 'Could not save to the bank')
+                                    } finally {
+                                        setSavingToBank(false)
+                                    }
+                                }}
+                                className="px-6 py-2 bg-[#159DB3] text-white font-semibold rounded-xl hover:bg-[#0E8499] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3]"
+                            >
+                                {savingToBank ? 'Saving...' : 'Save to the Bank'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             <ConfirmModal
                 isOpen={showDeleteModal}
                 onClose={() => setShowDeleteModal(false)}

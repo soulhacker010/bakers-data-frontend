@@ -12,6 +12,8 @@ import ForgotPasswordPage from './pages/ForgotPasswordPage'
 import ResetPasswordPage from './pages/ResetPasswordPage'
 import VerifyCodePage from './pages/VerifyCodePage'
 import DashboardPage from './pages/DashboardPage'
+import BankPage from './pages/BankPage'
+import BankProgramPage from './pages/BankProgramPage'
 import ClientsPage from './pages/ClientsPage'
 import ClientDetailPage from './pages/ClientDetailPage'
 import AddClientPage from './pages/AddClientPage'
@@ -57,6 +59,19 @@ function App() {
                   <DashboardPage />
                 </ProtectedRoute>
               } />
+
+              {/* Program Bank: the practice's shared shelf */}
+              <Route path="/bank" element={
+                <ProtectedRoute>
+                  <BankPage />
+                </ProtectedRoute>
+              } />
+              <Route path="/bank/programs/:id" element={
+                <ProtectedRoute>
+                  <BankProgramPage />
+                </ProtectedRoute>
+              } />
+
 
               {/* Clients Routes */}
               <Route path="/clients" element={

@@ -2,6 +2,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 import { useNotifications } from '../../context/NotificationContext'
 import {
+    Library,
     Home,
     Users,
     FolderKanban,
@@ -26,6 +27,7 @@ const navItems = [
     { path: '/dashboard', label: 'HOME', icon: Home },
     { path: '/clients', label: 'CLIENTS', icon: Users },
     { path: '/programs', label: 'PROGRAMS', icon: FolderKanban },
+    { path: '/bank', label: 'BANK', icon: Library },
     { path: '/sessions', label: 'SESSIONS', icon: Calendar },
     { path: '/reports', label: 'REPORTS', icon: FileText },
 ]

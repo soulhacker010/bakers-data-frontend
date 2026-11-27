@@ -1,0 +1,64 @@
+/**
+ * Program bank API: the practice's shared shelf.
+ *
+ * Reading is open to the whole practice; contributing, duplicating, editing
+ * and copying onto a client are BCBA/admin acts and the server enforces it.
+ * canWriteBank mirrors that server gate so screens can hide what a reader
+ * cannot do, instead of offering buttons that end in 403s.
+ */
+import api from './api'
+
+export function canWriteBank(user) {
+    if (!user) return false
+    const role = (user.role || '').toLowerCase()
+    return role === 'bcba' || role === 'admin' || !!user.is_admin || !!user.is_superadmin
+}
+
+export const getBankFolders = async () => {
+    const response = await api.get('/api/bank/folders')
+    return response.data
+}
+
+export const getBankPrograms = async ({ folderId, q, limit = 50, offset = 0 } = {}) => {
+    const params = new URLSearchParams()
+    if (folderId != null) params.append('folder_id', folderId)
+    if (q) params.append('q', q)
+    params.append('limit', limit)
+    params.append('offset', offset)
+    const response = await api.get(`/api/bank/programs?${params.toString()}`)
+    return response.data
+}
+
+export const getBankProgram = async (id) => {
+    const response = await api.get(`/api/bank/programs/${id}`)
+    return response.data
+}
+
+export const contributeBankProgram = async (payload) => {
+    const response = await api.post('/api/bank/programs', payload)
+    return response.data
+}
+
+export const updateBankProgram = async (id, payload) => {
+    const response = await api.put(`/api/bank/programs/${id}`, payload)
+    return response.data
+}
+
+export const duplicateBankProgram = async (id) => {
+    const response = await api.post(`/api/bank/programs/${id}/duplicate`)
+    return response.data
+}
+
+export const saveProgramToBank = async (programId, { folderId, subfolder }) => {
+    const response = await api.post(`/api/bank/programs/from-program/${programId}`, {
+        folder_id: folderId, subfolder: subfolder || null,
+    })
+    return response.data
+}
+
+export const addBankProgramToClient = async (bankProgramId, clientId) => {
+    const response = await api.post(`/api/bank/programs/${bankProgramId}/add-to-client`, {
+        client_id: clientId,
+    })
+    return response.data
+}

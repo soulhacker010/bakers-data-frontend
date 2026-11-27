@@ -1,5 +1,6 @@
 import { NavLink, useLocation } from 'react-router-dom'
 import {
+    Library,
     LayoutDashboard,
     Users,
     FolderKanban,
@@ -11,6 +12,7 @@ const sidebarLinks = [
     { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
     { path: '/clients', label: 'Clients', icon: Users },
     { path: '/programs', label: 'Programs', icon: FolderKanban },
+    { path: '/bank', label: 'Program Bank', icon: Library },
     { path: '/sessions', label: 'Sessions', icon: Calendar },
     { path: '/reports', label: 'Reports', icon: FileText },
 ]
