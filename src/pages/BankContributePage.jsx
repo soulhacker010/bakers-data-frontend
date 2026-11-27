@@ -7,13 +7,13 @@
  * The payload translation and validation live in utils/bankForm.js, tested.
  */
 import { useState, useEffect } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, useParams, Link } from 'react-router-dom'
 import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
 import DashboardLayout from '../components/layout/DashboardLayout'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
-import { getBankFolders, contributeBankProgram, canWriteBank } from '../services/bank'
-import { bankContributionPayload, validateContribution, emptyTarget } from '../utils/bankForm'
+import { getBankFolders, getBankProgram, contributeBankProgram, updateBankProgram, canWriteBank } from '../services/bank'
+import { bankContributionPayload, bankEditPayload, formFromBankProgram, validateContribution, emptyTarget } from '../utils/bankForm'
 import { INTERVAL_CHOICES } from '../utils/programSetup'
 
 const DATA_TYPES = [
@@ -30,6 +30,10 @@ const LABEL = 'block text-sm font-medium text-gray-700 mb-1.5'
 
 export default function BankContributePage() {
     const navigate = useNavigate()
+    // With an id this page edits a shelf entry; without one it contributes a
+    // new entry. One form, so the two can never drift apart.
+    const { id } = useParams()
+    const editing = Boolean(id)
     const { toast } = useToast()
     const { user } = useAuth()
 
@@ -52,6 +56,13 @@ export default function BankContributePage() {
             .catch((err) => toast.error(err.message || 'Could not load the bank folders'))
     }, [toast])
 
+    useEffect(() => {
+        if (!editing) return
+        getBankProgram(id)
+            .then((p) => setForm(formFromBankProgram(p)))
+            .catch((err) => toast.error(err.message || 'Could not load this bank program'))
+    }, [editing, id, toast])
+
     const set = (key) => (e) => setForm({ ...form, [key]: e.target.value })
     const setTarget = (i, key, value) => setForm({
         ...form, targets: form.targets.map((t, j) => (j === i ? { ...t, [key]: value } : t)),
@@ -65,9 +76,15 @@ export default function BankContributePage() {
         if (issue) return
         setSaving(true)
         try {
-            const created = await contributeBankProgram(bankContributionPayload(form))
-            toast.success('Added to the bank under your name')
-            navigate(`/bank/programs/${created.id}`)
+            if (editing) {
+                await updateBankProgram(id, bankEditPayload(form))
+                toast.success('Changes saved. Copies already on clients are untouched.')
+                navigate(`/bank/programs/${id}`)
+            } else {
+                const created = await contributeBankProgram(bankContributionPayload(form))
+                toast.success('Added to the bank under your name')
+                navigate(`/bank/programs/${created.id}`)
+            }
         } catch (err) {
             setProblem(err.message || 'The program could not be saved to the bank.')
         } finally {
@@ -92,11 +109,15 @@ export default function BankContributePage() {
     return (
         <DashboardLayout>
             <form onSubmit={submit} className="px-6 py-6 max-w-screen-md mx-auto">
-                <Link to="/bank" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#128098] hover:text-[#0E8499] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3] rounded">
-                    <ArrowLeft size={15} /> Program Bank
+                <Link to={editing ? `/bank/programs/${id}` : '/bank'} className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#128098] hover:text-[#0E8499] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3] rounded">
+                    <ArrowLeft size={15} /> {editing ? 'Back to the program' : 'Program Bank'}
                 </Link>
-                <h1 className="font-heading text-2xl font-bold text-gray-900 mt-3">Contribute a program</h1>
-                <p className="text-gray-500 mt-1">Written once, credited to you, and available to every BCBA in the practice.</p>
+                <h1 className="font-heading text-2xl font-bold text-gray-900 mt-3">{editing ? 'Edit bank program' : 'Contribute a program'}</h1>
+                <p className="text-gray-500 mt-1">
+                    {editing
+                        ? 'Changes apply to the bank entry only. Copies already placed on clients keep their own version.'
+                        : 'Written once, credited to you, and available to every BCBA in the practice.'}
+                </p>
 
                 {/* The program */}
                 <div className="bg-white border border-gray-200 rounded-2xl p-6 mt-6 space-y-4">
@@ -227,9 +248,9 @@ export default function BankContributePage() {
                 <div className="flex flex-wrap items-center gap-3 mt-5">
                     <button type="submit" disabled={saving}
                         className="px-6 py-3 bg-gradient-to-r from-[#159DB3] to-[#214B9D] text-white font-semibold rounded-xl hover:shadow-lg transition-shadow disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3]">
-                        {saving ? 'Saving...' : 'Add to the Bank'}
+                        {saving ? 'Saving...' : editing ? 'Save Changes' : 'Add to the Bank'}
                     </button>
-                    <Link to="/bank" className="px-4 py-3 text-gray-600 font-medium hover:text-gray-800 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3]">Cancel</Link>
+                    <Link to={editing ? `/bank/programs/${id}` : '/bank'} className="px-4 py-3 text-gray-600 font-medium hover:text-gray-800 rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3]">Cancel</Link>
                 </div>
             </form>
         </DashboardLayout>

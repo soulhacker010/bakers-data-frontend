@@ -6,7 +6,7 @@
  * (28 Nov 2026). These tests hold the one part of it that has to be right.
  */
 import { describe, it, expect } from 'vitest'
-import { bankContributionPayload, validateContribution } from './bankForm'
+import { bankContributionPayload, validateContribution, formFromBankProgram, bankEditPayload, moveFolder } from './bankForm'
 
 const base = {
     folderId: '3', name: '  Labeling Common Objects  ', subfolder: 'Labeling',
@@ -76,5 +76,56 @@ describe('validateContribution', () => {
 
     it('passes a complete form', () => {
         expect(validateContribution(base)).toBeNull()
+    })
+})
+
+describe('formFromBankProgram, for editing an entry', () => {
+    const saved = {
+        id: 5, folder_id: 3, name: 'Out of seat', subfolder: 'Classroom', description: 'd',
+        program_type: 'behavior', data_type: 'frequency',
+        default_measurement_type: 'partial_interval', default_interval_seconds: 30, default_interval_count: 20,
+        targets: [{ id: 1, name: 'T1', mastery_threshold: 10, mastery_unit: 'percent',
+            mastery_direction: 'below', mastery_consecutive_sessions: 3, position: 0 }],
+        task_steps: [],
+    }
+
+    it('fills the form the way it was contributed', () => {
+        const f = formFromBankProgram(saved)
+        expect(f).toMatchObject({
+            folderId: '3', name: 'Out of seat', subfolder: 'Classroom',
+            programType: 'behavior', dataType: 'partial_interval',
+            intervalSeconds: 30, observationMinutes: 10,
+        })
+        expect(f.targets[0]).toEqual({ name: 'T1', threshold: '10', unit: 'percent', direction: 'below', sessions: '3' })
+        expect(f.steps).toEqual([''])
+    })
+
+    it('round-trips: saving an untouched form changes nothing that matters', () => {
+        const p = bankContributionPayload(formFromBankProgram(saved))
+        expect(p.data_type).toBe('frequency')
+        expect(p.default_measurement_type).toBe('partial_interval')
+        expect(p.targets[0]).toMatchObject({ name: 'T1', mastery_threshold: 10, mastery_direction: 'below' })
+    })
+
+    it('clears an interval setup when an edit moves the program off interval', () => {
+        const f = { ...formFromBankProgram(saved), dataType: 'trial' }
+        const p = bankEditPayload(f)
+        expect(p.data_type).toBe('trial')
+        expect(p.default_measurement_type).toBeNull()
+        expect(p.default_interval_seconds).toBeNull()
+        expect(p.default_interval_count).toBeNull()
+    })
+})
+
+describe('moveFolder, for reordering the shelf', () => {
+    const folders = [{ id: 1, position: 0 }, { id: 2, position: 1 }, { id: 3, position: 2 }]
+
+    it('swaps a folder with its neighbour and renumbers from zero', () => {
+        expect(moveFolder(folders, 2, -1).map((f) => [f.id, f.position])).toEqual([[1, 0], [3, 1], [2, 2]])
+    })
+
+    it('does nothing past either end', () => {
+        expect(moveFolder(folders, 0, -1).map((f) => f.id)).toEqual([1, 2, 3])
+        expect(moveFolder(folders, 2, 1).map((f) => f.id)).toEqual([1, 2, 3])
     })
 })

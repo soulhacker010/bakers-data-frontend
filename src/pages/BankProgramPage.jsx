@@ -8,7 +8,7 @@
  */
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
-import { ArrowLeft, Users, Copy, Archive, CheckCircle2, Target as TargetIcon, ListChecks, Lock } from 'lucide-react'
+import { ArrowLeft, Users, Copy, Archive, CheckCircle2, Target as TargetIcon, ListChecks, Lock, Pencil } from 'lucide-react'
 import DashboardLayout from '../components/layout/DashboardLayout'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
@@ -225,6 +225,14 @@ export default function BankProgramPage() {
                         >
                             <Copy size={16} /> Duplicate into the Bank
                         </button>
+                        {mayRetire && (
+                            <button
+                                onClick={() => navigate(`/bank/programs/${program.id}/edit`)}
+                                className="inline-flex items-center gap-2 px-4 py-3 text-[#128098] font-semibold rounded-xl hover:bg-[#E0F4F7] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3]"
+                            >
+                                <Pencil size={16} /> Edit
+                            </button>
+                        )}
                         {mayRetire && (confirmRetire ? (
                             <span className="inline-flex items-center gap-2 text-sm">
                                 <span className="text-gray-600">Retire this from the shelf?</span>

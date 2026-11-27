@@ -85,3 +85,63 @@ export function bankContributionPayload(form) {
             : [],
     }
 }
+
+/**
+ * A saved shelf entry turned back into the form it was contributed with, so
+ * the quote's promise of a variant that can be "adjusted" has a screen.
+ * An interval entry is stored as frequency wearing an interval default; the
+ * form shows it as the interval choice the BCBA actually made.
+ */
+export function formFromBankProgram(p) {
+    const intervalChoice = INTERVAL_CHOICES.includes(p?.default_measurement_type)
+        ? p.default_measurement_type : null
+    const secs = p?.default_interval_seconds || 30
+    const count = p?.default_interval_count || 20
+    const steps = (p?.task_steps || []).map((s) => s.name)
+    return {
+        folderId: String(p?.folder_id ?? ''),
+        name: p?.name || '',
+        subfolder: p?.subfolder || '',
+        description: p?.description || '',
+        programType: p?.program_type || 'skill',
+        dataType: intervalChoice || p?.data_type || 'trial',
+        intervalSeconds: secs,
+        observationMinutes: Math.max(1, Math.round((count * secs) / 60)),
+        targets: (p?.targets?.length ? p.targets : [null]).map((t) => (t ? {
+            name: t.name || '',
+            threshold: String(t.mastery_threshold ?? 80),
+            unit: t.mastery_unit || 'percent',
+            direction: t.mastery_direction || '',
+            sessions: String(t.mastery_consecutive_sessions ?? 3),
+        } : emptyTarget())),
+        steps: steps.length ? steps : [''],
+    }
+}
+
+/**
+ * The payload for an edit. Same as a contribution, except an entry moved off
+ * interval has its interval setup explicitly cleared: left out, the old
+ * default would survive on the server and every future copy would inherit a
+ * measurement the BCBA just removed.
+ */
+export function bankEditPayload(form) {
+    const p = bankContributionPayload(form)
+    if (!INTERVAL_CHOICES.includes(form.dataType)) {
+        p.default_measurement_type = null
+        p.default_interval_seconds = null
+        p.default_interval_count = null
+    }
+    return p
+}
+
+/**
+ * Move one folder up (-1) or down (+1) and renumber positions from zero, so
+ * the order the practice sets is the order every reader sees.
+ */
+export function moveFolder(folders, index, dir) {
+    const list = [...(folders || [])]
+    const to = index + dir
+    if (to < 0 || to >= list.length) return list.map((f, i) => ({ ...f, position: i }))
+    ;[list[index], list[to]] = [list[to], list[index]]
+    return list.map((f, i) => ({ ...f, position: i }))
+}

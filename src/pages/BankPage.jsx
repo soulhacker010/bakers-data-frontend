@@ -105,8 +105,14 @@ export default function BankPage() {
                             >
                                 <Plus size={16} /> Contribute a Program
                             </button>
+                            <button
+                                onClick={() => navigate('/bank/folders')}
+                                className="inline-flex items-center gap-2 px-5 py-2.5 border border-white/60 text-white font-semibold rounded-xl hover:bg-white/10 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                            >
+                                Manage Folders
+                            </button>
                             <p className="text-sm text-white/75">
-                                or open a program you have built and choose Save to the Bank.
+                                You can also open a program you have built and choose Save to the Bank.
                             </p>
                         </div>
                     )}
