@@ -245,12 +245,19 @@ api.interceptors.response.use(
                 message = response.data.message
             }
 
-            return Promise.reject(new Error(message))
+            // The status travels with the message: a data point the server
+            // refused (400s) must be told apart from one that never arrived,
+            // or a refusal sits in the retry queue looking saved (3 Dec 2026).
+            const rejected = new Error(message)
+            rejected.status = response.status
+            return Promise.reject(rejected)
         }
 
         // Network error
         if (error.request) {
-            return Promise.reject(new Error('Network error. Please check your connection.'))
+            const offline = new Error('Network error. Please check your connection.')
+            offline.status = 0
+            return Promise.reject(offline)
         }
 
         return Promise.reject(error)

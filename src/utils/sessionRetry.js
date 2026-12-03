@@ -1,26 +1,40 @@
 /**
  * Session Data Retry Queue
- * 
- * Buffers failed session data saves in localStorage and retries them.
- * This prevents data loss from network errors, rate limiting, or brief token issues.
- * 
- * Critical for production: therapists collecting behavioral data cannot lose data points.
+ *
+ * Buffers data points that never reached the server (dropped wifi, a busy
+ * server, an expired login being refreshed) in localStorage and retries them.
+ *
+ * Critical for production: therapists collecting behavioral data cannot lose
+ * data points, and must never be told a point saved when it did not.
+ *
+ * Until 3 Dec 2026 every failure was queued, refusals included (a program
+ * put on hold mid-session); the queue was tried once at End Session, points
+ * still failing after five tries were dropped with only a console line, and
+ * a successful end wiped the whole queue, other sessions' points included.
+ * Now: a refusal is thrown back to the screen at once, a point that never
+ * arrived is retried until it does, and each session's points are its own.
  */
 
 const RETRY_QUEUE_KEY = 'session_retry_queue'
-const MAX_RETRIES = 5
-const RETRY_DELAY_MS = 3000  // 3 seconds between retries
 const MAX_QUEUE_AGE_MS = 24 * 60 * 60 * 1000  // 24 hours
 
 /**
- * Get pending items from the retry queue
+ * Whether retrying can never help: the server answered and refused (a 4xx),
+ * other than an expired login (401), a timeout (408) or rate limiting (429).
+ * No status means the request never got an answer, which is worth retrying.
  */
+export const isPermanentFailure = (err) => {
+    if (err?.message?.includes('ended session')) return true
+    const status = err?.status
+    if (!status) return false
+    return status >= 400 && status < 500 && ![401, 408, 429].includes(status)
+}
+
 const getQueue = () => {
     try {
         const data = localStorage.getItem(RETRY_QUEUE_KEY)
         if (!data) return []
         const queue = JSON.parse(data)
-        // Filter out items older than 24 hours
         const cutoff = Date.now() - MAX_QUEUE_AGE_MS
         return queue.filter(item => item.timestamp > cutoff)
     } catch {
@@ -28,9 +42,6 @@ const getQueue = () => {
     }
 }
 
-/**
- * Save queue to localStorage
- */
 const saveQueue = (queue) => {
     try {
         localStorage.setItem(RETRY_QUEUE_KEY, JSON.stringify(queue))
@@ -39,92 +50,96 @@ const saveQueue = (queue) => {
     }
 }
 
+let nextKey = 0
+const newKey = () => `${Date.now()}-${nextKey++}-${Math.random().toString(36).slice(2, 8)}`
+
 /**
- * Add a failed data point to the retry queue
+ * Add a data point that never reached the server. `localId` is the id the
+ * screen shows it under, so a later refusal can take it back off the screen.
  */
-export const enqueueDataPoint = (sessionId, dataPoint) => {
+export const enqueueDataPoint = (sessionId, dataPoint, localId = null) => {
     const queue = getQueue()
-    queue.push({
-        sessionId,
-        dataPoint,
-        timestamp: Date.now(),
-        retries: 0,
-    })
+    queue.push({ key: newKey(), sessionId, dataPoint, localId, timestamp: Date.now() })
     saveQueue(queue)
 }
 
+// One retry pass at a time per session: a double tap on End Session, or the
+// background retry firing during the end, must not post every point twice.
+const inFlight = new Map()
+
 /**
- * Process the retry queue - attempt to save all pending data points.
- * Call this periodically and on session end.
- * 
- * @param {Function} recordFn - The recordSessionData function from sessions service
- * @returns {Object} - { succeeded: number, failed: number, remaining: number }
+ * Try every waiting point for a session (or all sessions when none is given).
+ *
+ * @returns {{ succeeded: number, rejected: {localId, message}[], remaining: number }}
+ *   `rejected` are points the server refused; they are out of the queue and
+ *   the screen must say so. `remaining` still could not reach the server.
  */
-export const processRetryQueue = async (recordFn) => {
-    const queue = getQueue()
-    if (queue.length === 0) return { succeeded: 0, failed: 0, remaining: 0 }
+export const processRetryQueue = (recordFn, { sessionId } = {}) => {
+    const flightKey = sessionId ?? '*'
+    if (inFlight.has(flightKey)) return inFlight.get(flightKey)
 
-    let succeeded = 0
-    let failed = 0
-    const remaining = []
+    const run = (async () => {
+        const mine = (item) => sessionId == null || item.sessionId === sessionId
+        const batch = getQueue().filter(mine)
+        let succeeded = 0
+        const rejected = []
+        const done = new Set()
 
-    for (const item of queue) {
-        try {
-            await recordFn(item.sessionId, item.dataPoint)
-            succeeded++
-        } catch (err) {
-            item.retries++
-            if (item.retries < MAX_RETRIES) {
-                remaining.push(item)
-            } else {
-                failed++
-                console.error(`Permanently failed to save data point after ${MAX_RETRIES} retries:`, item.dataPoint)
+        for (const item of batch) {
+            try {
+                await recordFn(item.sessionId, item.dataPoint)
+                succeeded++
+                done.add(item.key)
+            } catch (err) {
+                if (isPermanentFailure(err)) {
+                    rejected.push({ localId: item.localId ?? null, message: err.message })
+                    done.add(item.key)
+                }
             }
         }
-        // Small delay between retries to avoid hammering the server
-        if (remaining.length > 0 || succeeded > 0) {
-            await new Promise(r => setTimeout(r, 200))
-        }
+
+        // Re-read: points recorded while this pass ran were added meanwhile.
+        const left = getQueue().filter(item => !done.has(item.key))
+        saveQueue(left)
+        return { succeeded, rejected, remaining: left.filter(mine).length }
+    })()
+
+    inFlight.set(flightKey, run)
+    return run.finally(() => inFlight.delete(flightKey))
+}
+
+/** How many points are waiting, for one session or all. */
+export const getRetryQueueCount = (sessionId) => {
+    const queue = getQueue()
+    return sessionId == null ? queue.length : queue.filter(item => item.sessionId === sessionId).length
+}
+
+/** A session's waiting points, so a refreshed screen still shows them. */
+export const queuedDataPoints = (sessionId) =>
+    getQueue().filter(item => item.sessionId === sessionId)
+
+/** Drop a session's waiting points (all sessions' when none is given). */
+export const clearRetryQueue = (sessionId) => {
+    if (sessionId == null) {
+        try { localStorage.removeItem(RETRY_QUEUE_KEY) } catch { /* nothing to clear */ }
+        return
     }
-
-    saveQueue(remaining)
-    return { succeeded, failed, remaining: remaining.length }
+    saveQueue(getQueue().filter(item => item.sessionId !== sessionId))
 }
 
 /**
- * Get the count of pending items in the retry queue
+ * Record a data point, queueing it if it never reached the server.
+ *
+ * @returns {Promise<boolean>} true if saved now, false if queued for retry
+ * @throws the server's refusal, which no retry can fix
  */
-export const getRetryQueueCount = () => {
-    return getQueue().length
-}
-
-/**
- * Clear the retry queue (e.g., on successful session end)
- */
-export const clearRetryQueue = () => {
-    localStorage.removeItem(RETRY_QUEUE_KEY)
-}
-
-/**
- * Record a data point with automatic retry on failure.
- * This is the main function to use instead of directly calling recordSessionData.
- * 
- * @param {Function} recordFn - The recordSessionData function
- * @param {number} sessionId - Session ID
- * @param {Object} dataPoint - Data to record
- * @returns {boolean} - true if saved immediately, false if queued for retry
- */
-export const recordWithRetry = async (recordFn, sessionId, dataPoint) => {
+export const recordWithRetry = async (recordFn, sessionId, dataPoint, localId = null) => {
     try {
         await recordFn(sessionId, dataPoint)
         return true
     } catch (err) {
-        // Don't retry if session is ended - that's a permanent error
-        if (err.message?.includes('ended session')) {
-            throw err
-        }
-        // Queue for retry
-        enqueueDataPoint(sessionId, dataPoint)
+        if (isPermanentFailure(err)) throw err
+        enqueueDataPoint(sessionId, dataPoint, localId)
         return false
     }
 }

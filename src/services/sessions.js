@@ -81,8 +81,18 @@ export const endSession = async (sessionId, notes = '') => {
 }
 
 /**
+ * Save notes while the session runs (they used to reach the server only at End)
+ * @param {number} sessionId
+ * @param {string} notes
+ */
+export const saveSessionNotes = async (sessionId, notes) => {
+    const response = await api.put(`/api/sessions/${sessionId}/notes`, { notes })
+    return response.data
+}
+
+/**
  * Delete a session
- * @param {number} sessionId 
+ * @param {number} sessionId
  */
 export const deleteSession = async (sessionId) => {
     await api.delete(`/api/sessions/${sessionId}`)
@@ -159,6 +169,7 @@ export default {
     startSession,
     recordSessionData,
     endSession,
+    saveSessionNotes,
     deleteSession,
     editSessionData,
     deleteSessionData,

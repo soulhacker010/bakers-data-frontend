@@ -21,8 +21,10 @@ import {
     recordWithRetry,
     processRetryQueue,
     getRetryQueueCount,
-    clearRetryQueue
+    clearRetryQueue,
+    queuedDataPoints
 } from '../utils/sessionRetry'
+import { loadNotesDraft, saveNotesDraft, clearNotesDraft, startingNotes, notesStatusLabel } from '../utils/sessionNotes'
 import {
     createTimer,
     elapsedSeconds,
@@ -46,6 +48,17 @@ import { observableTogether } from '../utils/intervalRun'
 // utils/sessionClock.js) rather than counted here, so it survives leaving the
 // page — switching programs, refreshing, or handing the tablet over for a
 // wellness check-in no longer restarts it at zero.
+
+// Points recorded on this device that have not reached the server yet. The
+// server's copy of the session cannot include them, so after a refresh they
+// are put back from the retry queue and the tallies stay true.
+function waitingEntries(sessionId) {
+    return queuedDataPoints(sessionId).map(item => ({
+        id: item.localId || item.key,
+        ...item.dataPoint,
+        timestamp: new Date(item.timestamp).toISOString(),
+    }))
+}
 
 // Trial Data Collection Component
 function TrialDataCollector({ onRecord, stats, showPromptLevels = true, disabled = false }) {
@@ -510,41 +523,164 @@ export default function SessionCollectPage() {
         setNow(Date.now())
     }, [updateTimers])
 
+    // ---- Saving data points -------------------------------------------------
+    // How many of this session's points have not reached the server yet. Shown
+    // on screen, retried in the background, and End Session waits for them.
+    const [pendingCount, setPendingCount] = useState(0)
+    const refreshPending = useCallback(() => {
+        setPendingCount(sessionIdRef.current ? getRetryQueueCount(sessionIdRef.current) : 0)
+    }, [])
+    // Unique per point: two taps inside one millisecond got the same id.
+    const localSeq = useRef(0)
+    const newLocalId = () => `local-${Date.now()}-${++localSeq.current}`
+
+    /**
+     * Show a point at once and save it. Returns 'saved', 'queued' (never
+     * reached the server, retried until it does) or 'rejected' (the server
+     * refused it: it comes back off the screen and the therapist is told why,
+     * instead of a tally that counts data the server does not have).
+     */
+    const saveDataPoint = useCallback(async (dataPoint) => {
+        const localId = newLocalId()
+        setSessionData(prev => [...prev, { id: localId, ...dataPoint, timestamp: new Date().toISOString() }])
+        try {
+            const { recordSessionData } = await import('../services/sessions')
+            const saved = await recordWithRetry(recordSessionData, sessionIdRef.current, dataPoint, localId)
+            refreshPending()
+            return saved ? 'saved' : 'queued'
+        } catch (err) {
+            setSessionData(prev => prev.filter(d => d.id !== localId))
+            if (err.message?.includes('ended session')) {
+                toast.error('Session has been ended - redirecting...')
+                navigate('/sessions')
+            } else {
+                toast.error(`Not saved: ${err.message || 'the server refused this data point'}`)
+            }
+            return 'rejected'
+        }
+    }, [toast, navigate, refreshPending])
+
+    /** Send this session's waiting points; take back any the server refuses. */
+    const flushPending = useCallback(async () => {
+        const sid = sessionIdRef.current
+        if (!sid) return null
+        const { recordSessionData } = await import('../services/sessions')
+        const result = await processRetryQueue(recordSessionData, { sessionId: sid })
+        if (result.rejected.length) {
+            const refused = new Set(result.rejected.map(r => r.localId))
+            setSessionData(prev => prev.filter(d => !refused.has(d.id)))
+            const n = result.rejected.length
+            toast.error(`${n} data ${n === 1 ? 'point was' : 'points were'} not saved: ${result.rejected[0].message}`)
+        }
+        setPendingCount(result.remaining)
+        return result
+    }, [toast])
+
+    // A duration episode: the timer goes back to zero the moment it is
+    // recorded, so the next episode is timed on its own. It used to keep the
+    // running total, and each Stop recorded every earlier episode again
+    // (30s then 20s saved as 30 + 50). Refused, the time is put back.
+    const recordDurationEpisode = useCallback(async (programId, dataPoint) => {
+        const seconds = dataPoint.duration_seconds || 0
+        resetDurationTimer(programId)
+        const outcome = await saveDataPoint(dataPoint)
+        if (outcome === 'rejected') {
+            updateTimers(next => {
+                const current = next.get(programId)
+                const untouched = !current || (!current.isRunning && elapsedSeconds(current, Date.now()) === 0)
+                if (untouched) next.set(programId, { ...createTimer(), accumulatedMs: seconds * 1000 })
+                return next
+            })
+        }
+        return outcome
+    }, [resetDurationTimer, saveDataPoint, updateTimers])
+
     // Stop a timer from the floating pill and record the data
     const stopAndRecordDurationTimer = useCallback(async (programId) => {
         const timerState = durationTimers.get(programId)
         if (!timerState || !sessionId) return
-
         const seconds = elapsedSeconds(timerState, Date.now())
-        stopDurationTimer(programId)
-
-        const dataPoint = {
+        await recordDurationEpisode(programId, {
             program_id: programId,
             data_type: 'duration',
             duration_seconds: seconds,
             target_id: null
-        }
-        const localEntry = {
-            id: Date.now(),
-            ...dataPoint,
-            timestamp: new Date().toISOString()
-        }
-        setSessionData(prev => [...prev, localEntry])
-
-        try {
-            const { recordSessionData } = await import('../services/sessions')
-            await recordWithRetry(recordSessionData, sessionId, dataPoint)
-        } catch (err) {
-            console.error('Failed to record duration from pill:', err)
-        }
-    }, [durationTimers, sessionId, stopDurationTimer])
+        })
+    }, [durationTimers, sessionId, recordDurationEpisode])
 
     const [userSettings, setUserSettings] = useState({
         show_prompt_levels: true,
         auto_save_interval: 30,
         default_mastery_criteria: 80
     })
-    const [lastAutoSave, setLastAutoSave] = useState(null)
+
+    // ---- Notes ---------------------------------------------------------------
+    // Kept on the device on every change and saved to the server a few
+    // seconds after typing stops. The badge used to say "Auto-saved" while
+    // nothing was saved until End Session (3 Dec 2026).
+    const [notesStatus, setNotesStatus] = useState('idle')
+    const notesRef = useRef('')
+    const notesDirty = useRef(false)
+    useEffect(() => { notesRef.current = notes }, [notes])
+
+    const openNotes = useCallback((sess) => {
+        const { notes: start, unsynced } = startingNotes(restoredNotes(sess), loadNotesDraft(sess.id))
+        setNotes(start)
+        notesRef.current = start
+        notesDirty.current = unsynced
+        setNotesStatus(unsynced ? 'offline' : 'idle')
+    }, [])
+
+    const saveNotesNow = useCallback(async () => {
+        const sid = sessionIdRef.current
+        if (!sid || !notesDirty.current) return true
+        const text = notesRef.current
+        setNotesStatus('saving')
+        try {
+            const { saveSessionNotes } = await import('../services/sessions')
+            await saveSessionNotes(sid, text)
+            // Typing that carried on during the save is still waiting.
+            if (notesRef.current === text) {
+                notesDirty.current = false
+                setNotesStatus('saved')
+            }
+            return true
+        } catch (err) {
+            console.error('Notes save failed:', err)
+            setNotesStatus('offline')
+            return false
+        }
+    }, [])
+
+    const changeNotes = (text) => {
+        setNotes(text)
+        notesRef.current = text
+        notesDirty.current = true
+        if (sessionIdRef.current) saveNotesDraft(sessionIdRef.current, text)
+    }
+
+    useEffect(() => {
+        if (!sessionId || !notesDirty.current) return
+        const t = setTimeout(saveNotesNow, 3000)
+        return () => clearTimeout(t)
+    }, [notes, sessionId, saveNotesNow])
+
+    // Waiting points and unsaved notes are retried every 15 seconds, and at
+    // once when the connection comes back, not only at End Session.
+    useEffect(() => {
+        if (!sessionId) return
+        refreshPending()
+        const tick = () => {
+            if (getRetryQueueCount(sessionId) > 0) flushPending()
+            if (notesDirty.current) saveNotesNow()
+        }
+        const interval = setInterval(tick, 15000)
+        window.addEventListener('online', tick)
+        return () => {
+            clearInterval(interval)
+            window.removeEventListener('online', tick)
+        }
+    }, [sessionId, refreshPending, flushPending, saveNotesNow])
 
     // Get client and program from params
     const clientId = searchParams.get('client') || 1
@@ -585,8 +721,8 @@ export default function SessionCollectPage() {
                     // tallies restart at zero on every return to the page and the
                     // session looks as though it began again.
                     const alreadyRecorded = restoredEntries(existingSession)
-                    setSessionData(alreadyRecorded)
-                    setNotes(restoredNotes(existingSession))
+                    setSessionData([...alreadyRecorded, ...waitingEntries(existingSession.id)])
+                    openNotes(existingSession)
                     setZeroRecordedPrograms(zeroRecordedProgramIds(alreadyRecorded))
 
                     // Get client and program from the session
@@ -644,8 +780,8 @@ export default function SessionCollectPage() {
                             setSessionId(resumed.id)
                             setSession(resumed)
                             setIsPaused(!!resumed.is_paused)
-                            setSessionData(alreadyRecorded)
-                            setNotes(restoredNotes(resumed))
+                            setSessionData([...alreadyRecorded, ...waitingEntries(resumed.id)])
+                            openNotes(resumed)
                             setZeroRecordedPrograms(zeroRecordedProgramIds(alreadyRecorded))
 
                             saveActiveSession(resumed.id, clientId)
@@ -693,27 +829,6 @@ export default function SessionCollectPage() {
         }
         loadSettings()
     }, [])
-
-    // Auto-save notes at configured interval
-    useEffect(() => {
-        if (!sessionId || !userSettings.auto_save_interval) return
-
-        const intervalMs = userSettings.auto_save_interval * 1000
-
-        const autoSaveInterval = setInterval(async () => {
-            if (notes.trim()) {
-                try {
-                    // Just update the last save time to show indicator
-                    // Actual notes are saved on session end
-                    setLastAutoSave(new Date())
-                } catch (err) {
-                    console.error('Auto-save failed:', err)
-                }
-            }
-        }, intervalMs)
-
-        return () => clearInterval(autoSaveInterval)
-    }, [sessionId, userSettings.auto_save_interval, notes])
 
     // Load all programs for client (for sidebar)
     useEffect(() => {
@@ -789,34 +904,8 @@ export default function SessionCollectPage() {
             target_id: selectedTarget?.id || null,  // Include target for progress tracking
             ...data
         }
-
-        // Add to local state immediately for responsive UI
-        const localEntry = {
-            id: Date.now(),
-            ...dataPoint,
-            timestamp: new Date().toISOString()
-        }
-        setSessionData(prev => [...prev, localEntry])
-
-        // Save to backend with retry queue
-        try {
-            const { recordSessionData } = await import('../services/sessions')
-            const saved = await recordWithRetry(recordSessionData, sessionId, dataPoint)
-            if (!saved) {
-                // Queued for retry — don't alarm the user, data is safe locally
-                console.warn('Data point queued for retry')
-            }
-        } catch (err) {
-            console.error('Failed to record data:', err)
-            // Check if session was ended (permanent error, don't retry)
-            if (err.message?.includes('ended session')) {
-                toast.error('Session has been ended - redirecting...')
-                navigate('/sessions')
-                return
-            }
-            toast.error(err.message || 'Failed to save data point')
-        }
-    }, [program, sessionId, selectedTarget, toast, navigate])
+        return saveDataPoint(dataPoint)
+    }, [program, sessionId, selectedTarget, saveDataPoint])
 
     // Handle subtract for frequency counting (records with negative count)
     const handleFrequencySubtract = useCallback(async () => {
@@ -828,23 +917,8 @@ export default function SessionCollectPage() {
             target_id: selectedTarget?.id || null,
             count: -1  // Negative count for subtraction
         }
-
-        // Add to local state immediately for responsive UI
-        const localEntry = {
-            id: Date.now(),
-            ...dataPoint,
-            timestamp: new Date().toISOString()
-        }
-        setSessionData(prev => [...prev, localEntry])
-
-        // Save to backend with retry queue
-        try {
-            const { recordSessionData } = await import('../services/sessions')
-            await recordWithRetry(recordSessionData, sessionId, dataPoint)
-        } catch (err) {
-            console.error('Failed to subtract:', err)
-        }
-    }, [program, sessionId, selectedTarget, frequencyCount])
+        await saveDataPoint(dataPoint)
+    }, [program, sessionId, selectedTarget, frequencyCount, saveDataPoint])
 
     // Track whether zero has been recorded for current program
     const [zeroRecordedPrograms, setZeroRecordedPrograms] = useState(new Set())
@@ -866,27 +940,23 @@ export default function SessionCollectPage() {
             ...(isDuration ? { duration_seconds: 0 } : { count: 0 }),
         }
 
-        // Add to local state
-        const localEntry = {
-            id: Date.now(),
-            ...dataPoint,
-            timestamp: new Date().toISOString()
-        }
-        setSessionData(prev => [...prev, localEntry])
-
         // Mark as zero recorded for this program
-        setZeroRecordedPrograms(prev => new Set([...prev, program.id]))
+        const programId = program.id
+        setZeroRecordedPrograms(prev => new Set([...prev, programId]))
 
-        // Save to backend with retry queue
-        try {
-            const { recordSessionData } = await import('../services/sessions')
-            const saved = await recordWithRetry(recordSessionData, sessionId, dataPoint)
-            toast.success(saved ? 'Zero recorded — no behaviors occurred' : 'Zero recorded locally — syncing...')
-        } catch (err) {
-            console.error('Failed to record zero:', err)
-            toast.error(err.message || 'Failed to record zero')
+        const outcome = await saveDataPoint(dataPoint)
+        if (outcome === 'rejected') {
+            setZeroRecordedPrograms(prev => {
+                const next = new Set(prev)
+                next.delete(programId)
+                return next
+            })
+        } else {
+            toast.success(outcome === 'saved'
+                ? 'Zero recorded — no behaviors occurred'
+                : 'Zero recorded on this device — it will send when the connection is back')
         }
-    }, [program, sessionId, selectedTarget, toast])
+    }, [program, sessionId, selectedTarget, toast, saveDataPoint])
 
     // Handle pause session
     const handlePause = async () => {
@@ -927,26 +997,35 @@ export default function SessionCollectPage() {
         }
     }
 
-    const handleEndSession = async () => {
+    // Points still unsaved when End was pressed: the session does not end over
+    // them unless the therapist chooses to discard them, knowingly.
+    const [unsavedAtEnd, setUnsavedAtEnd] = useState(0)
+    const ending = useRef(false)
+
+    const handleEndSession = async ({ discardUnsaved = false } = {}) => {
         if (!sessionId) {
             navigate('/sessions')
             return
         }
+        // A second tap while ending (the header button had no guard) used to
+        // post every waiting point twice.
+        if (ending.current) return
+        ending.current = true
 
         setSaving(true)
         try {
-            // Flush any pending data points from the retry queue first
-            const { recordSessionData } = await import('../services/sessions')
-            const retryResult = await processRetryQueue(recordSessionData)
-            if (retryResult.succeeded > 0) {
-                console.log(`Flushed ${retryResult.succeeded} queued data points before ending session`)
+            const result = await flushPending()
+            if (result && result.remaining > 0 && !discardUnsaved) {
+                setUnsavedAtEnd(result.remaining)
+                return
             }
-            if (retryResult.failed > 0) {
-                console.error(`${retryResult.failed} data points permanently failed to save`)
-            }
+
+            // A deliberate edit to the notes reaches the server before the end.
+            await saveNotesNow()
 
             const { endSession } = await import('../services/sessions')
             await endSession(sessionId, notes)
+            setUnsavedAtEnd(0)
 
             // Add notification
             addNotification(
@@ -958,7 +1037,8 @@ export default function SessionCollectPage() {
 
             // Clear session recovery data and retry queue
             clearActiveSession()
-            clearRetryQueue()
+            clearRetryQueue(sessionId)
+            clearNotesDraft(sessionId)
             clearTimers(sessionId)
 
             navigate('/sessions')
@@ -966,6 +1046,7 @@ export default function SessionCollectPage() {
             console.error('Failed to end session:', err)
             toast.error(err.message || 'Failed to save session')
         } finally {
+            ending.current = false
             setSaving(false)
         }
     }
@@ -990,11 +1071,12 @@ export default function SessionCollectPage() {
                 <div className="h-full px-6 flex items-center justify-between">
                     <div className="flex items-center gap-3">
                         <button
-                            onClick={handleEndSession}
-                            className="bg-white/20 hover:bg-white/30 text-white px-5 py-2.5 rounded-full font-semibold text-sm transition-colors flex items-center gap-2"
+                            onClick={() => handleEndSession()}
+                            disabled={saving}
+                            className="bg-white/20 hover:bg-white/30 text-white px-5 py-2.5 rounded-full font-semibold text-sm transition-colors flex items-center gap-2 disabled:opacity-60"
                         >
                             <StopCircle size={18} />
-                            End Session
+                            {saving ? 'Ending...' : 'End Session'}
                         </button>
 
                         {/* Pause/Resume Button */}
@@ -1039,7 +1121,11 @@ export default function SessionCollectPage() {
                             it returns here when the child is done. */}
                         {client?.id && (
                             <button
-                                onClick={() => navigate(`/clients/${client.id}/wellness-checkin${sessionId ? `?session=${sessionId}` : ''}`)}
+                                onClick={() => {
+                                    // The notes are on the device already; send them too.
+                                    saveNotesNow()
+                                    navigate(`/clients/${client.id}/wellness-checkin${sessionId ? `?session=${sessionId}` : ''}`)
+                                }}
                                 className="bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-full font-semibold text-sm transition-colors flex items-center gap-2"
                                 title="Hand the device to the child for a quick wellness check-in"
                             >
@@ -1050,11 +1136,6 @@ export default function SessionCollectPage() {
                         <div className={`text-white font-heading text-2xl font-bold font-mono ${isPaused ? 'animate-pulse' : ''}`}>
                             {formatTime}
                         </div>
-                        {lastAutoSave && (
-                            <span className="text-green-300 text-xs flex items-center gap-1">
-                                ✓ Auto-saved
-                            </span>
-                        )}
                     </div>
                 </div>
             </header>
@@ -1166,6 +1247,23 @@ export default function SessionCollectPage() {
                 {/* Main Content */}
                 <main className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'ml-72' : 'ml-0'} py-8 px-6`}>
                     <div className="max-w-xl mx-auto">
+                        {/* Points that have not reached the server: said out loud,
+                            not hidden behind a tally that already counts them. */}
+                        {pendingCount > 0 && (
+                            <div role="status" className="mb-4 px-4 py-3 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center gap-3">
+                                <p className="text-sm text-amber-800 flex-1 min-w-0">
+                                    <strong>{pendingCount} data {pendingCount === 1 ? 'point' : 'points'} waiting to save.</strong>{' '}
+                                    Kept on this device and sent when the connection is back.
+                                </p>
+                                <button
+                                    onClick={() => flushPending()}
+                                    className="px-3 py-1.5 bg-white border border-amber-300 text-amber-800 text-sm font-semibold rounded-lg hover:bg-amber-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+                                >
+                                    Retry now
+                                </button>
+                            </div>
+                        )}
+
                         {/* Selected Target Badge */}
                         {selectedTarget && (
                             <div className="mb-4 bg-[#E0F4F7] rounded-xl p-3 flex items-center gap-3">
@@ -1253,7 +1351,12 @@ export default function SessionCollectPage() {
                         )}
                         {!selectedTarget?.measurement_type && program.data_type === 'duration' && (
                             <DurationDataCollector
-                                onRecord={handleRecord}
+                                onRecord={(data) => recordDurationEpisode(program.id, {
+                                    program_id: program.id,
+                                    data_type: 'duration',
+                                    target_id: selectedTarget?.id || null,
+                                    ...data,
+                                })}
                                 onStart={() => startDurationTimer(program.id)}
                                 onStop={() => stopDurationTimer(program.id)}
                                 onReset={() => resetDurationTimer(program.id)}
@@ -1271,10 +1374,21 @@ export default function SessionCollectPage() {
 
                         {/* Quick Notes */}
                         <div className="mt-6 bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-                            <label className="label-uppercase block mb-3">SESSION NOTES</label>
+                            <div className="flex items-center justify-between gap-3 mb-3">
+                                <label htmlFor="session-notes" className="label-uppercase block">SESSION NOTES</label>
+                                {notesStatusLabel(notesStatus) && (
+                                    <span
+                                        role="status"
+                                        className={`text-xs font-medium ${notesStatus === 'offline' ? 'text-amber-600' : notesStatus === 'saved' ? 'text-green-600' : 'text-gray-400'}`}
+                                    >
+                                        {notesStatus === 'saved' ? '✓ ' : ''}{notesStatusLabel(notesStatus)}
+                                    </span>
+                                )}
+                            </div>
                             <textarea
+                                id="session-notes"
                                 value={notes}
-                                onChange={(e) => setNotes(e.target.value)}
+                                onChange={(e) => changeNotes(e.target.value)}
                                 placeholder="Add any observations or notes from this session..."
                                 disabled={isPaused}
                                 className={`w-full px-4 py-3 border border-gray-200 rounded-xl text-base min-h-[120px] resize-y focus:outline-none focus:border-primary focus:ring-4 focus:ring-primary/10 ${isPaused ? 'bg-gray-200 cursor-not-allowed' : 'bg-gray-50'}`}
@@ -1283,7 +1397,7 @@ export default function SessionCollectPage() {
 
                         {/* End Session Button */}
                         <button
-                            onClick={handleEndSession}
+                            onClick={() => handleEndSession()}
                             disabled={saving}
                             className="mt-6 w-full flex items-center justify-center gap-3 px-6 py-4 bg-gradient-to-r from-red-500 to-red-600 text-white font-bold rounded-2xl hover:from-red-600 hover:to-red-700 transition-all shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
                         >
@@ -1303,6 +1417,44 @@ export default function SessionCollectPage() {
                     now={now}
                 />
             </div>
+
+            {/* End pressed with points still unsaved: say so, never discard quietly */}
+            {unsavedAtEnd > 0 && (
+                <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="unsaved-title">
+                    <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+                        <h3 id="unsaved-title" className="font-heading text-lg font-bold text-gray-900">
+                            {unsavedAtEnd} data {unsavedAtEnd === 1 ? 'point has' : 'points have'} not saved yet
+                        </h3>
+                        <p className="text-sm text-gray-600 mt-2">
+                            They are kept on this device but have not reached the server. Check the
+                            connection and try again. If you end the session now, they are lost.
+                        </p>
+                        <div className="flex flex-col gap-2 mt-5">
+                            <button
+                                onClick={() => handleEndSession()}
+                                disabled={saving}
+                                className="w-full px-5 py-3 bg-gradient-to-r from-[#159DB3] to-[#214B9D] text-white font-semibold rounded-xl disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3]"
+                            >
+                                {saving ? 'Trying...' : 'Try Again'}
+                            </button>
+                            <button
+                                onClick={() => setUnsavedAtEnd(0)}
+                                disabled={saving}
+                                className="w-full px-5 py-3 border-2 border-gray-200 text-gray-700 font-semibold rounded-xl hover:bg-gray-50 disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3]"
+                            >
+                                Keep Collecting
+                            </button>
+                            <button
+                                onClick={() => handleEndSession({ discardUnsaved: true })}
+                                disabled={saving}
+                                className="w-full px-5 py-2.5 text-sm font-semibold text-red-600 hover:text-red-700 hover:bg-red-50 rounded-xl disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-400"
+                            >
+                                End anyway and discard {unsavedAtEnd}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     )
 }
