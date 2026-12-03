@@ -29,6 +29,27 @@ export const getBankPrograms = async ({ folderId, q, limit = 50, offset = 0 } = 
     return response.data
 }
 
+/**
+ * Every program matching a folder or search, read page by page.
+ *
+ * The list endpoint returns at most 200 per request. A single request with a
+ * fixed limit dropped everything past it, silently: a folder of 60 showed 50.
+ * Stops on an empty page as well as on the total, so a shelf that changes
+ * while being read cannot loop forever.
+ */
+export const getAllBankPrograms = async ({ folderId, q } = {}) => {
+    const PAGE = 200
+    const items = []
+    let total = 0
+    for (let offset = 0; ; offset += PAGE) {
+        const page = await getBankPrograms({ folderId, q, limit: PAGE, offset })
+        total = page.total
+        items.push(...page.items)
+        if (!page.items.length || items.length >= total) break
+    }
+    return { items, total }
+}
+
 export const getBankProgram = async (id) => {
     const response = await api.get(`/api/bank/programs/${id}`)
     return response.data

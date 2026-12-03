@@ -13,7 +13,7 @@ import { Library, Search, ChevronRight, ArrowLeft, Plus } from 'lucide-react'
 import DashboardLayout from '../components/layout/DashboardLayout'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
-import { getBankFolders, getBankPrograms, canWriteBank } from '../services/bank'
+import { getBankFolders, getAllBankPrograms, canWriteBank } from '../services/bank'
 import { measurementBadgeLabel } from '../utils/measurement'
 
 /** What a card says a program is measured as, shelf edition. */
@@ -48,7 +48,7 @@ export default function BankPage() {
     useEffect(() => {
         const load = async () => {
             try {
-                const [fs, all] = await Promise.all([getBankFolders(), getBankPrograms({ limit: 200 })])
+                const [fs, all] = await Promise.all([getBankFolders(), getAllBankPrograms()])
                 setFolders(fs)
                 const byFolder = {}
                 for (const p of all.items) (byFolder[p.folder_id] ||= []).push(p.name)
@@ -64,7 +64,9 @@ export default function BankPage() {
 
     const loadPrograms = useCallback(async ({ folderId, q } = {}) => {
         try {
-            const data = await getBankPrograms({ folderId, q })
+            // Every match, not the first page: a folder past 50 used to
+            // drop the rest without a word (3 Dec 2026).
+            const data = await getAllBankPrograms({ folderId, q })
             setPrograms(data.items)
             setTotal(data.total)
         } catch (err) {
