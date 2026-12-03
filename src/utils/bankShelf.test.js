@@ -117,6 +117,14 @@ describe('descriptionParagraphs', () => {
         ])
     })
 
+    it('takes a named phase, "PHASE A (Short Walk):", as one label', () => {
+        // Grocery Store Navigation on production writes its phases this way.
+        expect(descriptionParagraphs('PHASE A (Short Walk & Single Item): Walks beside the cart.\nPHASE B (Extended Walking): Walks the trip.')).toEqual([
+            { label: 'PHASE A (Short Walk & Single Item)', body: 'Walks beside the cart.' },
+            { label: 'PHASE B (Extended Walking)', body: 'Walks the trip.' },
+        ])
+    })
+
     it('does not split on the word phase without a label and colon', () => {
         expect(descriptionParagraphs('Move to the next phase when mastered.')).toEqual([
             { label: null, body: 'Move to the next phase when mastered.' },

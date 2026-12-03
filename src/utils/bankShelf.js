@@ -55,9 +55,10 @@ export function subfolderSuggestions(programs, folderId) {
         .map((chip) => chip.label)
 }
 
-// "PHASE A:", "Phase 2 :" and the like. One letter or a number, then a
-// colon, so "the next phase when mastered" is never taken for a heading.
-const PHASE = /\b(phase\s+(?:[a-z]|\d+))\s*:\s*/gi
+// "PHASE A:", "Phase 2 :", "PHASE A (Short Walk):" and the like. One letter
+// or a number, an optional name in brackets, then a colon, so "the next
+// phase when mastered" is never taken for a heading.
+const PHASE = /\b(phase\s+(?:[a-z]|\d+)(?:\s*\([^()\n]{1,80}\))?)\s*:\s*/gi
 
 /**
  * A teaching procedure as paragraphs: the line breaks that were typed, and a
