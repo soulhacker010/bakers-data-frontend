@@ -54,3 +54,30 @@ export function subfolderSuggestions(programs, folderId) {
     return mergeSubfolders(programs.filter((prog) => String(prog.folder_id) === String(folderId)))
         .map((chip) => chip.label)
 }
+
+// "PHASE A:", "Phase 2 :" and the like. One letter or a number, then a
+// colon, so "the next phase when mastered" is never taken for a heading.
+const PHASE = /\b(phase\s+(?:[a-z]|\d+))\s*:\s*/gi
+
+/**
+ * A teaching procedure as paragraphs: the line breaks that were typed, and a
+ * new paragraph at each phase, with the phase label kept apart for bolding.
+ */
+export function descriptionParagraphs(text) {
+    if (!text || !text.trim()) return []
+    const out = []
+    for (const line of text.split(/\r?\n/)) {
+        if (!line.trim()) continue
+        let last = 0
+        let label = null
+        for (const m of line.matchAll(PHASE)) {
+            const before = line.slice(last, m.index).trim()
+            if (before || label) out.push({ label, body: before })
+            label = m[1]
+            last = m.index + m[0].length
+        }
+        const rest = line.slice(last).trim()
+        if (rest || label) out.push({ label, body: rest })
+    }
+    return out
+}

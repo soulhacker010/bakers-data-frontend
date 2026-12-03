@@ -7,7 +7,7 @@
  * lists long enough to scroll for a while.
  */
 import { describe, it, expect } from 'vitest'
-import { mergeSubfolders, sortPrograms, findSameName, subfolderSuggestions } from './bankShelf'
+import { mergeSubfolders, sortPrograms, findSameName, subfolderSuggestions, descriptionParagraphs } from './bankShelf'
 
 const p = (id, name, subfolder = null, created_at = '2026-12-01T00:00:00', folder_id = 1) =>
     ({ id, name, subfolder, created_at, folder_id })
@@ -87,5 +87,44 @@ describe('subfolderSuggestions', () => {
         expect(subfolderSuggestions(shelf, 1)).toEqual(['Labeling', 'Vocal'])
         expect(subfolderSuggestions(shelf, '2')).toEqual(['Classroom'])
         expect(subfolderSuggestions(shelf, null)).toEqual([])
+    })
+})
+
+describe('descriptionParagraphs', () => {
+    // Dena writes teaching procedures in phases on one line; shown as typed
+    // they read as one wall of text (3 Dec 2026).
+    it('starts each phase on its own paragraph with its label apart', () => {
+        const text = 'PHASE A: Present picture. (+) PHASE B: Partial model "SSS..." (-) PHASE C: No prompt.'
+        expect(descriptionParagraphs(text)).toEqual([
+            { label: 'PHASE A', body: 'Present picture. (+)' },
+            { label: 'PHASE B', body: 'Partial model "SSS..." (-)' },
+            { label: 'PHASE C', body: 'No prompt.' },
+        ])
+    })
+
+    it('keeps the line breaks that were typed', () => {
+        expect(descriptionParagraphs('First line.\n\nSecond line.')).toEqual([
+            { label: null, body: 'First line.' },
+            { label: null, body: 'Second line.' },
+        ])
+    })
+
+    it('keeps text before the first phase, and any capitals of "phase"', () => {
+        expect(descriptionParagraphs('Materials: cards. Phase 1: Model. phase 2 : Fade.')).toEqual([
+            { label: null, body: 'Materials: cards.' },
+            { label: 'Phase 1', body: 'Model.' },
+            { label: 'phase 2', body: 'Fade.' },
+        ])
+    })
+
+    it('does not split on the word phase without a label and colon', () => {
+        expect(descriptionParagraphs('Move to the next phase when mastered.')).toEqual([
+            { label: null, body: 'Move to the next phase when mastered.' },
+        ])
+    })
+
+    it('gives nothing for an empty description', () => {
+        expect(descriptionParagraphs('')).toEqual([])
+        expect(descriptionParagraphs(null)).toEqual([])
     })
 })

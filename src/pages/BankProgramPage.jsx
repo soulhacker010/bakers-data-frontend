@@ -19,6 +19,7 @@ import {
 import { getClients } from '../services/clients'
 import { criteriaLabel } from '../utils/programSetup'
 import { bankMeasurementLabel } from './BankPage'
+import { descriptionParagraphs } from '../utils/bankShelf'
 
 export default function BankProgramPage() {
     const { id } = useParams()
@@ -33,6 +34,7 @@ export default function BankProgramPage() {
     const [adding, setAdding] = useState(false)
     const [added, setAdded] = useState(null)     // { clientName, programId }
     const [confirmRetire, setConfirmRetire] = useState(false)
+    const [showAll, setShowAll] = useState(false)
 
     useEffect(() => {
         const load = async () => {
@@ -122,6 +124,9 @@ export default function BankProgramPage() {
 
     const mayWrite = canWriteBank(user)
     const mayRetire = mayChangeBankEntry(user, program)
+    const paragraphs = descriptionParagraphs(program.description)
+    // Past roughly eight lines it starts to push the targets off the screen.
+    const long = (program.description || '').length > 600 || paragraphs.length > 5
 
     return (
         <DashboardLayout>
@@ -175,8 +180,39 @@ export default function BankProgramPage() {
                     </div>
                 )}
 
-                {program.description && (
-                    <p className="text-gray-600 mt-4 max-w-2xl">{program.description}</p>
+                {/* The teaching procedure, in a card like everything else on the
+                    page and split at its phases: shown as typed it was one gray
+                    wall floating on the background (Prince, 3 Dec 2026). */}
+                {paragraphs.length > 0 && (
+                    <div className="bg-white border border-gray-200 rounded-2xl mt-4 overflow-hidden">
+                        <div className="px-6 py-4 border-b border-gray-100">
+                            <h2 className="font-heading font-semibold text-gray-900">How it's taught</h2>
+                        </div>
+                        <div className="relative">
+                            <div className={`px-6 py-4 space-y-3 text-gray-700 leading-relaxed break-words ${long && !showAll ? 'max-h-60 overflow-hidden' : ''}`}>
+                                {paragraphs.map((para, i) => (
+                                    <p key={i}>
+                                        {para.label && <strong className="font-semibold text-gray-900">{para.label}: </strong>}
+                                        {para.body}
+                                    </p>
+                                ))}
+                            </div>
+                            {long && !showAll && (
+                                <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-white to-transparent pointer-events-none" />
+                            )}
+                        </div>
+                        {long && (
+                            <div className="px-6 pb-4">
+                                <button
+                                    onClick={() => setShowAll(!showAll)}
+                                    aria-expanded={showAll}
+                                    className="text-sm font-semibold text-[#128098] hover:text-[#0E8499] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3] rounded"
+                                >
+                                    {showAll ? 'Show less' : 'Show all'}
+                                </button>
+                            </div>
+                        )}
+                    </div>
                 )}
 
                 {/* Exactly what the copy carries, readable top to bottom */}
