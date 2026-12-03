@@ -91,7 +91,7 @@ function TrialDataCollector({ onRecord, stats, showPromptLevels = true, disabled
                 <button
                     onClick={() => handleRecord('correct')}
                     disabled={disabled}
-                    className={`bg-green-500 hover:bg-green-600 active:scale-95 text-white py-16 px-6 rounded-2xl text-2xl font-heading font-bold transition-all duration-150 flex flex-col items-center justify-center gap-3 shadow-lg hover:shadow-xl ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+                    className={`bg-green-500 hover:bg-green-600 active:scale-95 text-white py-12 sm:py-16 px-2 sm:px-6 rounded-2xl text-xl sm:text-2xl font-heading font-bold min-w-0 transition-all duration-150 flex flex-col items-center justify-center gap-3 shadow-lg hover:shadow-xl ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
                     <Check size={48} strokeWidth={3} />
                     CORRECT
@@ -99,7 +99,7 @@ function TrialDataCollector({ onRecord, stats, showPromptLevels = true, disabled
                 <button
                     onClick={() => handleRecord('incorrect')}
                     disabled={disabled}
-                    className={`bg-red-500 hover:bg-red-600 active:scale-95 text-white py-16 px-6 rounded-2xl text-2xl font-heading font-bold transition-all duration-150 flex flex-col items-center justify-center gap-3 shadow-lg hover:shadow-xl ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+                    className={`bg-red-500 hover:bg-red-600 active:scale-95 text-white py-12 sm:py-16 px-2 sm:px-6 rounded-2xl text-xl sm:text-2xl font-heading font-bold min-w-0 transition-all duration-150 flex flex-col items-center justify-center gap-3 shadow-lg hover:shadow-xl ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
                     <X size={48} strokeWidth={3} />
                     INCORRECT
@@ -399,7 +399,26 @@ export default function SessionCollectPage() {
     const [loading, setLoading] = useState(true)
     const [sessionId, setSessionId] = useState(null)
     const [saving, setSaving] = useState(false)
-    const [sidebarOpen, setSidebarOpen] = useState(true)
+    // On a phone the program list is a drawer over the screen, closed until
+    // asked for. Open beside the content it left the data buttons a strip 54
+    // pixels wide on a 390-pixel phone (3 Dec 2026). Tablets and desktops
+    // keep it open alongside, as before.
+    const phoneQuery = '(max-width: 767px)'
+    const [isPhone, setIsPhone] = useState(() => {
+        try { return window.matchMedia(phoneQuery).matches } catch { return false }
+    })
+    const [sidebarOpen, setSidebarOpen] = useState(() => !isPhone)
+    useEffect(() => {
+        let mq
+        try { mq = window.matchMedia(phoneQuery) } catch { return }
+        const onChange = (e) => {
+            setIsPhone(e.matches)
+            setSidebarOpen(!e.matches)
+        }
+        mq.addEventListener?.('change', onChange)
+        return () => mq.removeEventListener?.('change', onChange)
+    }, [])
+    const closeDrawerOnPhone = () => { if (isPhone) setSidebarOpen(false) }
     const [isPaused, setIsPaused] = useState(false)
     // The server's session record — start time plus pause bookkeeping. This is
     // the single source of truth for the session clock.
@@ -1068,22 +1087,25 @@ export default function SessionCollectPage() {
         <div className="min-h-screen bg-[#F8FAFB]">
             {/* Session Header */}
             <header className={`fixed top-0 left-0 right-0 h-16 z-50 shadow-lg ${isPaused ? 'bg-amber-500' : 'hero-gradient'}`}>
-                <div className="h-full px-6 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
+                {/* One row at every width: on a phone the names move under the
+                    bar and Wellness becomes an icon, or the row ran off the
+                    screen and made the whole page wider than the phone. */}
+                <div className="h-full px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
+                    <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                         <button
                             onClick={() => handleEndSession()}
                             disabled={saving}
-                            className="bg-white/20 hover:bg-white/30 text-white px-5 py-2.5 rounded-full font-semibold text-sm transition-colors flex items-center gap-2 disabled:opacity-60"
+                            className="bg-white/20 hover:bg-white/30 text-white px-3 sm:px-5 py-2.5 rounded-full font-semibold text-sm transition-colors flex items-center gap-2 disabled:opacity-60 whitespace-nowrap"
                         >
                             <StopCircle size={18} />
-                            {saving ? 'Ending...' : 'End Session'}
+                            {saving ? 'Ending...' : <><span className="sm:hidden">End</span><span className="hidden sm:inline">End Session</span></>}
                         </button>
 
                         {/* Pause/Resume Button */}
                         {isPaused ? (
                             <button
                                 onClick={handleResume}
-                                className="bg-green-500 hover:bg-green-600 text-white px-5 py-2.5 rounded-full font-semibold text-sm transition-colors flex items-center gap-2"
+                                className="bg-green-500 hover:bg-green-600 text-white px-3 sm:px-5 py-2.5 rounded-full font-semibold text-sm transition-colors flex items-center gap-2"
                             >
                                 <Play size={18} />
                                 Resume
@@ -1091,7 +1113,7 @@ export default function SessionCollectPage() {
                         ) : (
                             <button
                                 onClick={handlePause}
-                                className="bg-white/20 hover:bg-white/30 text-white px-5 py-2.5 rounded-full font-semibold text-sm transition-colors flex items-center gap-2"
+                                className="bg-white/20 hover:bg-white/30 text-white px-3 sm:px-5 py-2.5 rounded-full font-semibold text-sm transition-colors flex items-center gap-2"
                             >
                                 <Pause size={18} />
                                 Pause
@@ -1099,24 +1121,24 @@ export default function SessionCollectPage() {
                         )}
                     </div>
 
-                    <div className="text-white text-lg font-medium flex items-center gap-3">
+                    <div className="hidden lg:flex text-white text-lg font-medium items-center gap-3 min-w-0">
                         {isPaused && (
-                            <span className="bg-white/20 px-3 py-1 rounded-full text-sm animate-pulse">
+                            <span className="bg-white/20 px-3 py-1 rounded-full text-sm animate-pulse shrink-0">
                                 PAUSED
                             </span>
                         )}
-                        <span>{client.first_name} {client.last_name}</span>
+                        <span className="truncate">{client.first_name} {client.last_name}</span>
                         <span className="text-white/50">•</span>
-                        <span>{program.name}</span>
+                        <span className="truncate">{program.name}</span>
                         {selectedTarget && (
                             <>
                                 <span className="text-white/50">→</span>
-                                <span className="text-white/70">{selectedTarget.name}</span>
+                                <span className="text-white/70 truncate">{selectedTarget.name}</span>
                             </>
                         )}
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                         {/* Child-facing wellness check-in: hand the device over,
                             it returns here when the child is done. */}
                         {client?.id && (
@@ -1126,14 +1148,15 @@ export default function SessionCollectPage() {
                                     saveNotesNow()
                                     navigate(`/clients/${client.id}/wellness-checkin${sessionId ? `?session=${sessionId}` : ''}`)
                                 }}
-                                className="bg-white/20 hover:bg-white/30 text-white px-4 py-2 rounded-full font-semibold text-sm transition-colors flex items-center gap-2"
+                                className="bg-white/20 hover:bg-white/30 text-white p-2.5 sm:px-4 sm:py-2 rounded-full font-semibold text-sm transition-colors flex items-center gap-2"
                                 title="Hand the device to the child for a quick wellness check-in"
+                                aria-label="Wellness Check-In"
                             >
                                 <Smile size={16} />
-                                Wellness Check-In
+                                <span className="hidden sm:inline">Wellness Check-In</span>
                             </button>
                         )}
-                        <div className={`text-white font-heading text-2xl font-bold font-mono ${isPaused ? 'animate-pulse' : ''}`}>
+                        <div className={`text-white font-heading text-xl sm:text-2xl font-bold font-mono ${isPaused ? 'animate-pulse' : ''}`}>
                             {formatTime}
                         </div>
                     </div>
@@ -1143,14 +1166,35 @@ export default function SessionCollectPage() {
             {/* Main Layout with Sidebar */}
             <div className="pt-16 flex">
                 {/* Sidebar */}
-                <aside className={`fixed left-0 top-16 bottom-0 bg-white border-r border-gray-200 transition-all duration-300 z-40 ${sidebarOpen ? 'w-72' : 'w-0'} overflow-hidden`}>
-                    <div className="w-72 h-full flex flex-col">
+                {/* On a phone the open list sits over a dimmed screen; a tap
+                    outside it closes it. */}
+                {isPhone && sidebarOpen && (
+                    <div
+                        className="fixed inset-0 top-16 bg-black/40 z-40"
+                        onClick={() => setSidebarOpen(false)}
+                        aria-hidden="true"
+                    />
+                )}
+                <aside
+                    aria-label="Programs and targets"
+                    className={`fixed left-0 top-16 bottom-0 bg-white transition-all duration-300 z-50 md:z-40 ${sidebarOpen ? 'w-72 max-w-[85vw] border-r border-gray-200 shadow-2xl md:shadow-none' : 'w-0'} overflow-hidden`}
+                >
+                    <div className="w-72 max-w-[85vw] h-full flex flex-col">
                         {/* Sidebar Header */}
-                        <div className="p-4 border-b border-gray-100">
+                        <div className="p-4 border-b border-gray-100 flex items-center justify-between gap-2">
                             <h3 className="font-heading font-bold text-gray-900 flex items-center gap-2">
                                 <FileText size={18} className="text-[#159DB3]" />
                                 Programs & Targets
                             </h3>
+                            {isPhone && (
+                                <button
+                                    onClick={() => setSidebarOpen(false)}
+                                    aria-label="Close programs"
+                                    className="p-2 -mr-2 text-gray-500 hover:text-gray-800 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3]"
+                                >
+                                    <X size={18} />
+                                </button>
+                            )}
                         </div>
 
                         {/* Programs List - Grouped by Type */}
@@ -1172,7 +1216,7 @@ export default function SessionCollectPage() {
                                             return (
                                             <div key={prog.id}>
                                                 <button
-                                                    onClick={() => handleProgramSwitch(prog)}
+                                                    onClick={() => { handleProgramSwitch(prog); closeDrawerOnPhone() }}
                                                     className={`w-full text-left p-3 rounded-xl transition-all ${program?.id === prog.id
                                                         ? 'bg-[#159DB3] text-white'
                                                         : 'hover:bg-gray-100'
@@ -1199,7 +1243,7 @@ export default function SessionCollectPage() {
                                                         {targets.map(target => (
                                                             <button
                                                                 key={target.id}
-                                                                onClick={() => setSelectedTarget(target)}
+                                                                onClick={() => { setSelectedTarget(target); closeDrawerOnPhone() }}
                                                                 className={`w-full flex items-center gap-2 p-2 rounded-lg text-left transition-all ${selectedTarget?.id === target.id
                                                                     ? 'bg-[#E0F4F7] text-[#159DB3]'
                                                                     : 'hover:bg-gray-50'
@@ -1236,17 +1280,40 @@ export default function SessionCollectPage() {
                     </div>
                 </aside>
 
-                {/* Sidebar Toggle */}
+                {/* Sidebar Toggle (tablet and desktop; a phone has its own button) */}
                 <button
                     onClick={() => setSidebarOpen(!sidebarOpen)}
-                    className={`fixed top-24 z-50 bg-white shadow-lg border border-gray-200 p-2 rounded-r-xl transition-all ${sidebarOpen ? 'left-72' : 'left-0'}`}
+                    aria-label={sidebarOpen ? 'Hide programs' : 'Show programs'}
+                    className={`hidden md:block fixed top-24 z-50 bg-white shadow-lg border border-gray-200 p-2 rounded-r-xl transition-all ${sidebarOpen ? 'left-72' : 'left-0'}`}
                 >
                     {sidebarOpen ? <ChevronLeft size={20} /> : <ChevronRight size={20} />}
                 </button>
 
-                {/* Main Content */}
-                <main className={`flex-1 transition-all duration-300 ${sidebarOpen ? 'ml-72' : 'ml-0'} py-8 px-6`}>
+                {/* Main Content. Bottom room on a phone so a floating timer
+                    can never sit on the End Session button. */}
+                <main className={`flex-1 min-w-0 transition-all duration-300 ${sidebarOpen ? 'md:ml-72' : ''} pt-4 pb-28 md:py-8 px-4 md:px-6`}>
                     <div className="max-w-xl mx-auto">
+                        {/* Who and what is being recorded, below the bar where it
+                            fits, with the program list one tap away. */}
+                        <div className="lg:hidden mb-4 flex items-center gap-3">
+                            <div className="flex-1 min-w-0">
+                                <p className="font-heading font-semibold text-gray-900 truncate">
+                                    {client.first_name} {client.last_name}
+                                    {isPaused && <span className="ml-2 align-middle px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-xs font-bold">PAUSED</span>}
+                                </p>
+                                <p className="text-sm text-gray-500 truncate">
+                                    {program.name}{selectedTarget ? ` → ${selectedTarget.name}` : ''}
+                                </p>
+                            </div>
+                            {isPhone && (
+                                <button
+                                    onClick={() => setSidebarOpen(true)}
+                                    className="shrink-0 inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-[#128098] shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3]"
+                                >
+                                    <FileText size={16} /> Programs
+                                </button>
+                            )}
+                        </div>
                         {/* Points that have not reached the server: said out loud,
                             not hidden behind a tally that already counts them. */}
                         {pendingCount > 0 && (
