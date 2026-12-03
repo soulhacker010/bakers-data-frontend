@@ -12,9 +12,11 @@ import { ArrowLeft, Plus, Trash2 } from 'lucide-react'
 import DashboardLayout from '../components/layout/DashboardLayout'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
-import { getBankFolders, getBankProgram, contributeBankProgram, updateBankProgram, canWriteBank } from '../services/bank'
+import { getBankFolders, getBankProgram, getAllBankPrograms, contributeBankProgram, updateBankProgram, canWriteBank } from '../services/bank'
 import { bankContributionPayload, bankEditPayload, formFromBankProgram, validateContribution, emptyTarget } from '../utils/bankForm'
 import { INTERVAL_CHOICES } from '../utils/programSetup'
+import { findSameName, subfolderSuggestions } from '../utils/bankShelf'
+import SameNameNotice from '../components/bank/SameNameNotice'
 
 const DATA_TYPES = [
     { value: 'trial', label: 'Trial by trial' },
@@ -40,6 +42,7 @@ export default function BankContributePage() {
     const [folders, setFolders] = useState([])
     const [saving, setSaving] = useState(false)
     const [problem, setProblem] = useState(null)
+    const [shelf, setShelf] = useState([])
     const [form, setForm] = useState({
         folderId: '', name: '', subfolder: '', description: '',
         programType: 'skill', dataType: 'trial',
@@ -54,6 +57,9 @@ export default function BankContributePage() {
                 setForm((f) => ({ ...f, folderId: f.folderId || String(fs[0]?.id ?? '') }))
             })
             .catch((err) => toast.error(err.message || 'Could not load the bank folders'))
+        // The shelf as it stands, for subfolder suggestions and the same-name
+        // notice. Optional: the form works the same if this fails.
+        getAllBankPrograms().then((data) => setShelf(data.items)).catch(() => {})
     }, [toast])
 
     useEffect(() => {
@@ -124,6 +130,7 @@ export default function BankContributePage() {
                     <div>
                         <label htmlFor="bc-name" className={LABEL}>Program name</label>
                         <input id="bc-name" className={FIELD} value={form.name} onChange={set('name')} placeholder="e.g., Labeling Common Objects" />
+                        <SameNameNotice match={findSameName(shelf, form.name, editing ? Number(id) : null)} />
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
@@ -134,7 +141,11 @@ export default function BankContributePage() {
                         </div>
                         <div>
                             <label htmlFor="bc-sub" className={LABEL}>Subfolder label (optional)</label>
-                            <input id="bc-sub" className={FIELD} value={form.subfolder} onChange={set('subfolder')} placeholder="e.g., Labeling" />
+                            <input id="bc-sub" list="bc-sub-options" autoComplete="off" className={FIELD} value={form.subfolder} onChange={set('subfolder')} placeholder="e.g., Labeling" />
+                            {/* Reuse a label already in this folder rather than start a near twin of it */}
+                            <datalist id="bc-sub-options">
+                                {subfolderSuggestions(shelf, form.folderId).map((s) => <option key={s} value={s} />)}
+                            </datalist>
                         </div>
                     </div>
                     <div>

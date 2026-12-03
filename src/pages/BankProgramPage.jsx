@@ -8,13 +8,13 @@
  */
 import { useState, useEffect } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
-import { ArrowLeft, Users, Copy, Archive, CheckCircle2, Target as TargetIcon, ListChecks, Lock, Pencil } from 'lucide-react'
+import { ArrowLeft, Users, Copy, Archive, CheckCircle2, Target as TargetIcon, ListChecks, Lock, Pencil, RotateCcw } from 'lucide-react'
 import DashboardLayout from '../components/layout/DashboardLayout'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import {
     getBankProgram, duplicateBankProgram, addBankProgramToClient,
-    updateBankProgram, canWriteBank,
+    updateBankProgram, canWriteBank, mayChangeBankEntry,
 } from '../services/bank'
 import { getClients } from '../services/clients'
 import { criteriaLabel } from '../utils/programSetup'
@@ -82,6 +82,16 @@ export default function BankProgramPage() {
         }
     }
 
+    // A retire made by mistake is one press to undo.
+    const restore = async () => {
+        try {
+            setProgram(await updateBankProgram(program.id, { is_active: true }))
+            toast.success('Back on the shelf')
+        } catch (err) {
+            toast.error(err.message || 'Could not restore this entry')
+        }
+    }
+
     const retire = async () => {
         try {
             const updated = await updateBankProgram(program.id, { is_active: false })
@@ -111,13 +121,13 @@ export default function BankProgramPage() {
     }
 
     const mayWrite = canWriteBank(user)
-    const mayRetire = mayWrite && (program.author_name === (user?.full_name || user?.email) || user?.is_admin || user?.is_superadmin || (user?.role || '').toLowerCase() === 'admin')
+    const mayRetire = mayChangeBankEntry(user, program)
 
     return (
         <DashboardLayout>
             <div className="px-6 py-6 max-w-screen-lg mx-auto">
-                <Link to="/bank" className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#128098] hover:text-[#0E8499] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3] rounded">
-                    <ArrowLeft size={15} /> Program Bank
+                <Link to={program.is_active ? '/bank' : '/bank/retired'} className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#128098] hover:text-[#0E8499] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3] rounded">
+                    <ArrowLeft size={15} /> {program.is_active ? 'Program Bank' : 'Retired programs'}
                 </Link>
 
                 <div className="mt-3">
@@ -150,9 +160,19 @@ export default function BankProgramPage() {
                 </div>
 
                 {!program.is_active && (
-                    <p className="mt-4 px-4 py-3 rounded-xl bg-gray-100 border border-gray-200 text-sm text-gray-600">
-                        <strong>Retired.</strong> No longer offered on the shelf; copies already on clients are unaffected.
-                    </p>
+                    <div className="mt-4 px-4 py-3 rounded-xl bg-gray-100 border border-gray-200 flex flex-wrap items-center gap-3">
+                        <p className="text-sm text-gray-600 flex-1 min-w-0">
+                            <strong>Retired.</strong> No longer offered on the shelf; copies already on clients are unaffected.
+                        </p>
+                        {mayRetire && (
+                            <button
+                                onClick={restore}
+                                className="inline-flex items-center gap-2 px-4 py-2 bg-white border border-[#159DB3] text-[#128098] text-sm font-semibold rounded-lg hover:bg-[#E0F4F7] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3]"
+                            >
+                                <RotateCcw size={15} /> Restore to the Shelf
+                            </button>
+                        )}
+                    </div>
                 )}
 
                 {program.description && (

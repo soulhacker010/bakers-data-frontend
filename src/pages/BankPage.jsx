@@ -9,12 +9,25 @@
  */
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Library, Search, ChevronRight, ArrowLeft, Plus } from 'lucide-react'
+import { Library, Search, ChevronRight, ArrowLeft, Plus, LayoutGrid, List } from 'lucide-react'
 import DashboardLayout from '../components/layout/DashboardLayout'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { getBankFolders, getAllBankPrograms, canWriteBank } from '../services/bank'
 import { measurementBadgeLabel } from '../utils/measurement'
+import { mergeSubfolders, sortPrograms, subfolderKey } from '../utils/bankShelf'
+
+// A per-viewer preference: remembered when the browser allows it, and the
+// page works the same when it does not (private windows, blocked storage).
+function remembered(key, fallback, allowed) {
+    try {
+        const v = localStorage.getItem(key)
+        return allowed.includes(v) ? v : fallback
+    } catch { return fallback }
+}
+function remember(key, value) {
+    try { localStorage.setItem(key, value) } catch { /* not kept, still works */ }
+}
 
 /** What a card says a program is measured as, shelf edition. */
 export function bankMeasurementLabel(program) {
@@ -41,6 +54,11 @@ export default function BankPage() {
     const [subfolder, setSubfolder] = useState('All')
     const [query, setQuery] = useState('')
     const [loading, setLoading] = useState(true)
+    // A folder of 40 is a long scroll as a list; the grid sets them side by side.
+    const [view, setView] = useState(() => remembered('bank.view', 'list', ['list', 'grid']))
+    const [sort, setSort] = useState(() => remembered('bank.sort', 'az', ['az', 'newest']))
+    const chooseView = (v) => { setView(v); remember('bank.view', v) }
+    const chooseSort = (s) => { setSort(s); remember('bank.sort', s) }
     // The first few names in each folder, so the shelf front shows what it
     // holds instead of a bar that measured nothing anyone asked about.
     const [previews, setPreviews] = useState({})
@@ -85,8 +103,17 @@ export default function BankPage() {
     const openFolder = (f) => { setFolder(f); setSubfolder('All'); setQuery('') }
     const backToShelf = () => { setFolder(null); setSubfolder('All'); setQuery(''); setPrograms([]) }
 
-    const subfolders = ['All', ...new Set(programs.map((p) => p.subfolder).filter(Boolean))]
-    const visible = programs.filter((p) => subfolder === 'All' || p.subfolder === subfolder)
+    // One chip per subfolder however it was capitalised ("communication"
+    // and "Communication" were two chips on production, 3 Dec 2026).
+    const merged = mergeSubfolders(programs)
+    const subfolders = [{ key: 'All', label: 'All' }, ...merged]
+    // Cards say the subfolder the way its chip does, not each one's own spelling.
+    const labelOf = Object.fromEntries(merged.map((s) => [s.key, s.label]))
+    const subfolderLabel = (p) => labelOf[subfolderKey(p.subfolder)] || p.subfolder
+    const visible = sortPrograms(
+        programs.filter((p) => subfolder === 'All' || subfolderKey(p.subfolder) === subfolder),
+        sort,
+    )
     const searching = query.trim().length > 0
 
     return (
@@ -188,6 +215,15 @@ export default function BankPage() {
                                 <p className="text-gray-500">The bank has no folders yet.</p>
                             </div>
                         )}
+
+                        {canWriteBank(user) && (
+                            <button
+                                onClick={() => navigate('/bank/retired')}
+                                className="mt-8 text-sm font-semibold text-gray-500 hover:text-[#128098] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3] rounded"
+                            >
+                                Retired programs
+                            </button>
+                        )}
                     </>
                 ) : (
                     /* ---------- Inside a folder, or search results ---------- */
@@ -206,22 +242,74 @@ export default function BankPage() {
                             <div className="flex flex-wrap gap-2 mt-3">
                                 {subfolders.map((s) => (
                                     <button
-                                        key={s}
-                                        onClick={() => setSubfolder(s)}
-                                        aria-pressed={subfolder === s}
-                                        className={`px-4 py-1.5 rounded-full text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3] ${subfolder === s
+                                        key={s.key}
+                                        onClick={() => setSubfolder(s.key)}
+                                        aria-pressed={subfolder === s.key}
+                                        className={`px-4 py-1.5 rounded-full text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3] ${subfolder === s.key
                                             ? 'bg-[#E0F4F7] text-[#128098] border border-[#159DB3]'
                                             : 'bg-gray-100 text-gray-500 border border-transparent hover:text-gray-700'
                                             }`}
                                     >
-                                        {s}
+                                        {s.label}
                                     </button>
                                 ))}
                             </div>
                         )}
 
-                        <div className="space-y-3 mt-4">
-                            {visible.map((p) => (
+                        {visible.length > 0 && (
+                            <div className="flex flex-wrap items-center justify-between gap-3 mt-4">
+                                <label className="flex items-center gap-2 text-sm text-gray-500">
+                                    Sort
+                                    <select
+                                        id="bank-sort"
+                                        value={sort}
+                                        onChange={(e) => chooseSort(e.target.value)}
+                                        className="px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-sm text-gray-700 focus:outline-none focus:border-[#159DB3] focus:ring-2 focus:ring-[#159DB3]/20"
+                                    >
+                                        <option value="az">A to Z</option>
+                                        <option value="newest">Newest first</option>
+                                    </select>
+                                </label>
+                                <div className="inline-flex rounded-lg border border-gray-200 bg-white p-0.5" role="group" aria-label="Layout">
+                                    {[['list', List, 'List'], ['grid', LayoutGrid, 'Grid']].map(([v, Icon, label]) => (
+                                        <button
+                                            key={v}
+                                            onClick={() => chooseView(v)}
+                                            aria-pressed={view === v}
+                                            aria-label={`${label} view`}
+                                            title={`${label} view`}
+                                            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3] ${view === v
+                                                ? 'bg-[#E0F4F7] text-[#128098]'
+                                                : 'text-gray-500 hover:text-gray-700'
+                                                }`}
+                                        >
+                                            <Icon size={15} /> {label}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Two across even on a phone: one across is the list again */}
+                        <div className={view === 'grid'
+                            ? 'grid grid-cols-2 lg:grid-cols-3 gap-2 sm:gap-3 mt-4'
+                            : 'space-y-3 mt-4'}>
+                            {visible.map((p) => view === 'grid' ? (
+                                <button
+                                    key={p.id}
+                                    onClick={() => navigate(`/bank/programs/${p.id}`)}
+                                    className="min-w-0 text-left bg-white border border-gray-200 rounded-2xl p-3 sm:p-4 hover:border-[#159DB3] hover:shadow-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3] flex flex-col gap-1.5 sm:gap-2"
+                                >
+                                    <p className="font-heading font-semibold text-gray-900 break-words text-sm sm:text-base">{p.name}</p>
+                                    <p className="text-xs sm:text-sm text-gray-500 break-words">
+                                        {[subfolderLabel(p), `${p.target_count} ${p.target_count === 1 ? 'target' : 'targets'}`]
+                                            .filter(Boolean).join(' · ')}
+                                    </p>
+                                    <span className="mt-auto self-start max-w-full truncate px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-semibold uppercase tracking-wide bg-[#E0F4F7] text-[#128098]">
+                                        {bankMeasurementLabel(p)}
+                                    </span>
+                                </button>
+                            ) : (
                                 <button
                                     key={p.id}
                                     onClick={() => navigate(`/bank/programs/${p.id}`)}
@@ -230,7 +318,7 @@ export default function BankPage() {
                                     <div className="flex-1 min-w-0">
                                         <p className="font-heading font-semibold text-gray-900 break-words">{p.name}</p>
                                         <p className="text-sm text-gray-500 mt-0.5">
-                                            {[p.subfolder, `by ${p.author_name}`,
+                                            {[subfolderLabel(p), `by ${p.author_name}`,
                                             `${p.target_count} ${p.target_count === 1 ? 'target' : 'targets'}`]
                                                 .filter(Boolean).join(' · ')}
                                         </p>
@@ -242,7 +330,7 @@ export default function BankPage() {
                                 </button>
                             ))}
                             {visible.length === 0 && (
-                                <div className="py-14 text-center">
+                                <div className="py-14 text-center col-span-full">
                                     <Library size={32} className="mx-auto text-gray-300 mb-2" />
                                     <p className="text-gray-500">
                                         {searching

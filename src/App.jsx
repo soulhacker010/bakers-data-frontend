@@ -16,6 +16,7 @@ import BankPage from './pages/BankPage'
 import BankProgramPage from './pages/BankProgramPage'
 import BankContributePage from './pages/BankContributePage'
 import BankFoldersPage from './pages/BankFoldersPage'
+import BankRetiredPage from './pages/BankRetiredPage'
 import ClientsPage from './pages/ClientsPage'
 import ClientDetailPage from './pages/ClientDetailPage'
 import AddClientPage from './pages/AddClientPage'
@@ -81,6 +82,11 @@ function App() {
               <Route path="/bank/folders" element={
                 <ProtectedRoute>
                   <BankFoldersPage />
+                </ProtectedRoute>
+              } />
+              <Route path="/bank/retired" element={
+                <ProtectedRoute>
+                  <BankRetiredPage />
                 </ProtectedRoute>
               } />
               <Route path="/bank/programs/:id" element={

@@ -3,7 +3,9 @@ import { useParams, useNavigate } from 'react-router-dom'
 import { DashboardLayout } from '../components/layout'
 import { Button, Input, Select, Card, ConfirmModal } from '../components/ui'
 import { getProgram, updateProgram, deleteProgram } from '../services/programs'
-import { getBankFolders, saveProgramToBank, canWriteBank } from '../services/bank'
+import { getBankFolders, getAllBankPrograms, saveProgramToBank, canWriteBank } from '../services/bank'
+import { findSameName, subfolderSuggestions } from '../utils/bankShelf'
+import SameNameNotice from '../components/bank/SameNameNotice'
 import { useAuth } from '../context/AuthContext'
 import { getClient } from '../services/clients'
 import { Library, ArrowLeft, Check, Archive } from 'lucide-react'
@@ -57,6 +59,7 @@ export default function EditProgramPage() {
     const [bankFolders, setBankFolders] = useState([])
     const [bankFolderId, setBankFolderId] = useState('')
     const [bankSubfolder, setBankSubfolder] = useState('')
+    const [bankShelf, setBankShelf] = useState([])
     const [savingToBank, setSavingToBank] = useState(false)
     const { user } = useAuth()
     // Archiving a programme takes its graph out of daily collection, so it
@@ -244,6 +247,8 @@ export default function EditProgramPage() {
                                         try {
                                             const folders = await getBankFolders()
                                             setBankFolders(folders)
+                                            // For suggestions and the same-name notice; optional.
+                                            getAllBankPrograms().then((d) => setBankShelf(d.items)).catch(() => {})
                                             setBankFolderId(folders[0]?.id ?? '')
                                             setShowBankModal(true)
                                         } catch (err) {
@@ -322,7 +327,8 @@ export default function EditProgramPage() {
                             A snapshot of this program's design goes on the shared shelf, credited to
                             you. Nothing about this client crosses over.
                         </p>
-                        <label htmlFor="bank-folder" className="block text-sm font-medium text-gray-700 mb-1">Folder</label>
+                        <SameNameNotice match={findSameName(bankShelf, program?.name)} />
+                        <label htmlFor="bank-folder" className="block text-sm font-medium text-gray-700 mb-1 mt-4">Folder</label>
                         <select
                             id="bank-folder"
                             value={bankFolderId}
@@ -335,11 +341,16 @@ export default function EditProgramPage() {
                         <input
                             id="bank-subfolder"
                             type="text"
+                            list="bank-subfolder-options"
+                            autoComplete="off"
                             value={bankSubfolder}
                             onChange={(e) => setBankSubfolder(e.target.value)}
                             placeholder="e.g., Labeling"
                             className="w-full px-4 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-[#159DB3] focus:border-transparent"
                         />
+                        <datalist id="bank-subfolder-options">
+                            {subfolderSuggestions(bankShelf, bankFolderId).map((s) => <option key={s} value={s} />)}
+                        </datalist>
                         <div className="flex justify-end gap-3 mt-5">
                             <button
                                 type="button"

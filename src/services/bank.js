@@ -14,15 +14,23 @@ export function canWriteBank(user) {
     return role === 'bcba' || role === 'admin' || !!user.is_admin || !!user.is_superadmin
 }
 
+/** Editing, retiring and restoring belong to the author or an admin. */
+export function mayChangeBankEntry(user, program) {
+    if (!canWriteBank(user) || !program) return false
+    const isAdmin = !!user.is_admin || !!user.is_superadmin || (user.role || '').toLowerCase() === 'admin'
+    return isAdmin || program.author_name === (user.full_name || user.email)
+}
+
 export const getBankFolders = async () => {
     const response = await api.get('/api/bank/folders')
     return response.data
 }
 
-export const getBankPrograms = async ({ folderId, q, limit = 50, offset = 0 } = {}) => {
+export const getBankPrograms = async ({ folderId, q, retired, limit = 50, offset = 0 } = {}) => {
     const params = new URLSearchParams()
     if (folderId != null) params.append('folder_id', folderId)
     if (q) params.append('q', q)
+    if (retired) params.append('retired', 'true')
     params.append('limit', limit)
     params.append('offset', offset)
     const response = await api.get(`/api/bank/programs?${params.toString()}`)
@@ -37,12 +45,12 @@ export const getBankPrograms = async ({ folderId, q, limit = 50, offset = 0 } = 
  * Stops on an empty page as well as on the total, so a shelf that changes
  * while being read cannot loop forever.
  */
-export const getAllBankPrograms = async ({ folderId, q } = {}) => {
+export const getAllBankPrograms = async ({ folderId, q, retired } = {}) => {
     const PAGE = 200
     const items = []
     let total = 0
     for (let offset = 0; ; offset += PAGE) {
-        const page = await getBankPrograms({ folderId, q, limit: PAGE, offset })
+        const page = await getBankPrograms({ folderId, q, retired, limit: PAGE, offset })
         total = page.total
         items.push(...page.items)
         if (!page.items.length || items.length >= total) break
