@@ -6,6 +6,9 @@ import { getSessionSummary, getClientReport, getMonthlyReport, downloadSummary }
 import { useToast } from '../context/ToastContext'
 import { Download, FileText, BarChart3, Calendar, Users, ArrowRight, X, TrendingUp, Clock, Hash } from 'lucide-react'
 import { format, subDays } from 'date-fns'
+import { formatDateInZone } from '../utils/datetime'
+import { latestFigure } from '../utils/reportFormat'
+
 
 export default function ReportsPage() {
     const { toast } = useToast()
@@ -381,13 +384,20 @@ export default function ReportsPage() {
                                         <h3 className="font-semibold text-gray-900 mb-2">Programs</h3>
                                         <div className="space-y-2">
                                             {resultModal.data.programs.map((p, i) => (
-                                                <div key={i} className="flex justify-between p-3 bg-gray-50 rounded-lg">
-                                                    <div>
-                                                        <span className="font-medium">{p.name}</span>
+                                                <div key={i} className="flex items-center justify-between gap-3 p-3 bg-gray-50 rounded-lg">
+                                                    <div className="min-w-0">
+                                                        <span className="font-medium break-words">{p.name}</span>
                                                         <span className="text-xs text-gray-500 ml-2">({p.data_type})</span>
                                                     </div>
-                                                    {p.latest_accuracy !== null && (
-                                                        <span className="font-medium text-green-600">{p.latest_accuracy}%</span>
+                                                    {/* The latest session's figure in its own unit;
+                                                        only trials showed one before (4 Dec 2026). */}
+                                                    {p.latest ? (
+                                                        <span className="text-right shrink-0">
+                                                            <span className="font-medium text-green-600">{latestFigure(p.latest)}</span>
+                                                            <span className="block text-xs text-gray-400">latest, {formatDateInZone(`${p.latest.date}T12:00:00`, { month: 'short', day: 'numeric' })}</span>
+                                                        </span>
+                                                    ) : (
+                                                        <span className="text-xs text-gray-400 shrink-0">No data yet</span>
                                                     )}
                                                 </div>
                                             ))}
