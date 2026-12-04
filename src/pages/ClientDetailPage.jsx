@@ -4,7 +4,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom'
 import { DashboardLayout } from '../components/layout'
 import { getClient, deleteClient } from '../services/clients'
 import { getPrograms, reorderPrograms, updateProgram } from '../services/programs'
-import { getSessions } from '../services/sessions'
+import { getSessions, countSessions } from '../services/sessions'
 import { getMasteryProgress } from '../services/analytics'
 import {
     Edit3,
@@ -154,7 +154,7 @@ function SessionCard({ session, onClick }) {
 import { ConfirmModal } from '../components/ui'
 import { useToast } from '../context/ToastContext'
 import { useAuth } from '../context/AuthContext'
-import { canManageStaffAssignments } from '../utils/permissions'
+import { canManageStaffAssignments, canSuperviseData } from '../utils/permissions'
 
 export default function ClientDetailPage() {
     const { id } = useParams()
@@ -170,6 +170,10 @@ export default function ClientDetailPage() {
     const [clientPrograms, setClientPrograms] = useState([])
     const [archivedPrograms, setArchivedPrograms] = useState([])
     const [clientSessions, setClientSessions] = useState([])
+    // Every session on record, not just the loaded page: the tab used to say
+    // "Session History (200)" for a client with 600 (3 Dec 2026).
+    const [sessionTotal, setSessionTotal] = useState(0)
+    const [loadingOlder, setLoadingOlder] = useState(false)
     const [masteryData, setMasteryData] = useState(null)
     const [loading, setLoading] = useState(true)
     const [programTypeFilter, setProgramTypeFilter] = useState('all') // 'all', 'skill', 'behavior'
@@ -180,11 +184,12 @@ export default function ClientDetailPage() {
         const fetchData = async () => {
             try {
                 setLoading(true)
-                const [clientData, programsData, sessionsData, masteryRes] = await Promise.all([
+                const [clientData, programsData, sessionsData, masteryRes, totalSessions] = await Promise.all([
                     getClient(id),
                     getPrograms({ client_id: id, includeInactive: true }),
-                    getSessions({ clientId: id, limit: 200 }),
-                    getMasteryProgress(id).catch(() => null)
+                    getSessions({ clientId: id, limit: 100 }),
+                    getMasteryProgress(id).catch(() => null),
+                    countSessions({ clientId: id }).catch(() => null),
                 ])
                 setClient(clientData)
                 // Split active vs. archived so the normal workflow only shows
@@ -193,6 +198,7 @@ export default function ClientDetailPage() {
                 setClientPrograms(visiblePrograms(programsData))
                 setArchivedPrograms(archivedProgramsOf(programsData))
                 setClientSessions(sessionsData)
+                setSessionTotal(totalSessions ?? sessionsData.length)
                 setMasteryData(masteryRes)
             } catch (err) {
                 toast.error(err.message || 'Failed to load client data')
@@ -298,12 +304,15 @@ export default function ClientDetailPage() {
                                 <Edit3 size={18} />
                                 Edit Profile
                             </button>
-                            <button
-                                onClick={() => setShowDeleteModal(true)}
-                                className="px-4 py-2 border-2 border-red-400/50 text-red-200 rounded-xl font-medium hover:bg-red-500/20 hover:border-red-400 transition-colors"
-                            >
-                                Delete
-                            </button>
+                            {/* BCBA-level, as on the server (3 Dec 2026) */}
+                            {canSuperviseData(user) && (
+                                <button
+                                    onClick={() => setShowDeleteModal(true)}
+                                    className="px-4 py-2 border-2 border-red-400/50 text-red-200 rounded-xl font-medium hover:bg-red-500/20 hover:border-red-400 transition-colors"
+                                >
+                                    Delete
+                                </button>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -339,7 +348,7 @@ export default function ClientDetailPage() {
                                 : 'border-transparent text-gray-500 hover:text-gray-700'
                                 }`}
                         >
-                            Session History ({clientSessions.length})
+                            Session History ({sessionTotal})
                         </button>
                         <button
                             onClick={() => setActiveTab('wellness')}
@@ -653,13 +662,40 @@ export default function ClientDetailPage() {
                                 <p className="text-gray-500">No sessions recorded yet.</p>
                             </div>
                         ) : (
-                            clientSessions.map(session => (
-                                <SessionCard
-                                    key={session.id}
-                                    session={session}
-                                    onClick={() => navigate(`/sessions/${session.id}`)}
-                                />
-                            ))
+                            <>
+                                {clientSessions.map(session => (
+                                    <SessionCard
+                                        key={session.id}
+                                        session={session}
+                                        onClick={() => navigate(`/sessions/${session.id}`)}
+                                    />
+                                ))}
+                                {clientSessions.length < sessionTotal && (
+                                    <div className="pt-2 flex flex-col items-center gap-2">
+                                        <p className="text-sm text-gray-500">Showing {clientSessions.length} of {sessionTotal}</p>
+                                        <button
+                                            onClick={async () => {
+                                                setLoadingOlder(true)
+                                                try {
+                                                    const more = await getSessions({ clientId: id, limit: 100, offset: clientSessions.length })
+                                                    setClientSessions(prev => {
+                                                        const seen = new Set(prev.map(x => x.id))
+                                                        return [...prev, ...more.filter(x => !seen.has(x.id))]
+                                                    })
+                                                } catch (err) {
+                                                    toast.error(err.message || 'Failed to load older sessions')
+                                                } finally {
+                                                    setLoadingOlder(false)
+                                                }
+                                            }}
+                                            disabled={loadingOlder}
+                                            className="px-6 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-[#128098] hover:border-[#159DB3] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3]"
+                                        >
+                                            {loadingOlder ? 'Loading...' : 'Load older sessions'}
+                                        </button>
+                                    </div>
+                                )}
+                            </>
                         )}
                     </div>
                 )}
@@ -678,7 +714,7 @@ export default function ClientDetailPage() {
                 onClose={() => setShowDeleteModal(false)}
                 onConfirm={handleDeleteClient}
                 title="Delete Client?"
-                message={`Are you sure you want to delete "${client.first_name} ${client.last_name}"? This will also delete all their programs and session data. This action cannot be undone.`}
+                message={`${client.first_name} ${client.last_name} will leave the client list. Their programs, sessions and graphs stay on record, as clinical records must, and still appear in exports marked Discharged.`}
                 confirmText="Delete Client"
                 type="danger"
             />

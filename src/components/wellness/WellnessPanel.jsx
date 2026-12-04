@@ -181,6 +181,9 @@ export default function WellnessPanel({ clientId, clientName }) {
                     <h3 className="font-heading text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
                         <Smile size={18} className="text-[#159DB3]" />
                         Recent Check-Ins
+                        <span className="ml-auto text-sm font-normal text-gray-400">
+                            {Math.min(12, checkins.length)} of {data?.total ?? checkins.length}
+                        </span>
                     </h3>
                     <div className="space-y-2 max-h-80 overflow-y-auto">
                         {checkins.slice(0, 12).map(c => (

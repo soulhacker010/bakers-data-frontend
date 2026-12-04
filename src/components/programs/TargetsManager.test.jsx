@@ -24,6 +24,12 @@ vi.mock('../../services/taskSteps', () => ({
 vi.mock('../../context/ToastContext', () => ({
     useToast: () => ({ toast: { success: vi.fn(), error: vi.fn() } }),
 }))
+// The signed-in user decides which settings are editable (3 Dec 2026). A BCBA
+// unless a test says otherwise, so the setup tests see every control.
+let mockUser = { role: 'bcba' }
+vi.mock('../../context/AuthContext', () => ({
+    useAuth: () => ({ user: mockUser }),
+}))
 
 import TargetsManager from './TargetsManager'
 import { createTarget, getTargets, updateTarget } from '../../services/targets'
@@ -31,6 +37,7 @@ import { createTarget, getTargets, updateTarget } from '../../services/targets'
 describe('TargetsManager — measurement method setup', () => {
     beforeEach(() => {
         vi.clearAllMocks()
+        mockUser = { role: 'bcba' }
     })
 
     it('shows the Measurement method selector when adding a target', async () => {
@@ -176,5 +183,41 @@ describe('mastery criteria on the program edit page', () => {
         await waitFor(() => expect(updateTarget).toHaveBeenCalled())
         const [, payload] = updateTarget.mock.calls.at(-1)
         expect(payload.mastery_consecutive_sessions).toBe(5)
+    })
+})
+
+/**
+ * The form offers each role only what the server will accept from it.
+ * Mastery criteria and removing targets: BCBA or coordinator. Status and
+ * method: BCBA. Found 3 Dec 2026, when any role could lower a mastery bar.
+ */
+describe('TargetsManager — who may change what', () => {
+    const existing = [{ id: 5, name: 'Mands for snack', status: 'active', mastery_threshold: 80,
+                        mastery_consecutive_sessions: 3, current_accuracy: 0, position: 0 }]
+
+    beforeEach(() => {
+        vi.clearAllMocks()
+        getTargets.mockResolvedValue(existing)
+    })
+
+    it('an RBT can rename a target but not change its criteria, status or method, or delete it', async () => {
+        mockUser = { role: 'rbt' }
+        render(<TargetsManager programId={1} dataType="trial" />)
+        await screen.findByText('Mands for snack')
+        expect(screen.queryByRole('button', { name: 'Delete Mands for snack' })).toBeNull()
+        fireEvent.click(screen.getByRole('button', { name: 'Edit Mands for snack' }))
+        expect(screen.getByLabelText(/Mastery threshold/)).toBeDisabled()
+        expect(screen.getByLabelText('Measurement method')).toBeDisabled()
+        expect(screen.getByText('Mastery criteria are set by a BCBA or coordinator.')).toBeInTheDocument()
+    })
+
+    it('a coordinator can set criteria and delete, but not status or method', async () => {
+        mockUser = { role: 'coordinator' }
+        render(<TargetsManager programId={1} dataType="trial" />)
+        await screen.findByText('Mands for snack')
+        expect(screen.getByRole('button', { name: 'Delete Mands for snack' })).toBeInTheDocument()
+        fireEvent.click(screen.getByRole('button', { name: 'Edit Mands for snack' }))
+        expect(screen.getByLabelText(/Mastery threshold/)).not.toBeDisabled()
+        expect(screen.getByLabelText('Measurement method')).toBeDisabled()
     })
 })

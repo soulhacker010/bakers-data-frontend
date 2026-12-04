@@ -10,7 +10,7 @@ vi.mock('./api', () => ({
 }))
 
 import api from './api'
-import { getSessions } from './sessions'
+import { getSessions, countSessions } from './sessions'
 
 /**
  * Dena (BCBA, Cor Behavioral), 28 Oct 2026:
@@ -65,5 +65,41 @@ describe('getSessions client filter', () => {
         await getSessions({ clientId: 0 })
 
         expect(requestedUrl()).toContain('client_id=0')
+    })
+})
+
+/**
+ * The session list asks the server for pages, searches and counts.
+ *
+ * Found 3 Dec 2026: pages asked once for 200 and showed them as the whole
+ * history, and search only filtered what was already loaded.
+ */
+describe('session list paging, search and count', () => {
+    beforeEach(() => vi.clearAllMocks())
+
+    it('pages with an offset and searches on the server', async () => {
+        api.get.mockResolvedValueOnce({ data: [] })
+        await getSessions({ limit: 50, offset: 100, search: '  riley ', status: 'completed' })
+        const url = api.get.mock.calls[0][0]
+        expect(url).toContain('limit=50')
+        expect(url).toContain('offset=100')
+        expect(url).toContain('search=riley')
+        expect(url).toContain('status=completed')
+    })
+
+    it('counts with the same filters and no page size', async () => {
+        api.get.mockResolvedValueOnce({ data: { total: 1240 } })
+        const total = await countSessions({ clientId: 7, search: 'riley' })
+        expect(total).toBe(1240)
+        const url = api.get.mock.calls[0][0]
+        expect(url).toMatch(/^\/api\/sessions\/count\?/)
+        expect(url).toContain('client_id=7')
+        expect(url).not.toContain('limit')
+    })
+
+    it('leaves out a blank search', async () => {
+        api.get.mockResolvedValueOnce({ data: [] })
+        await getSessions({ search: '   ' })
+        expect(api.get.mock.calls[0][0]).not.toContain('search')
     })
 })

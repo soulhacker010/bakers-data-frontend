@@ -141,7 +141,7 @@ function PendingCard({ user, onApprove, onReject, loading }) {
 }
 
 // Table wrapper with design system styling
-function DataTable({ children, title, count }) {
+function DataTable({ children, title, count, note }) {
     return (
         <div className="relative overflow-hidden rounded-2xl bg-white border border-gray-100 shadow-lg">
             {/* Decorative gradient blob */}
@@ -149,7 +149,7 @@ function DataTable({ children, title, count }) {
 
             <div className="relative p-4 border-b border-gray-100 bg-gradient-to-r from-gray-50 to-white">
                 <h3 className="font-heading font-bold text-gray-900">{title}</h3>
-                <p className="text-sm text-gray-500">{count} total records</p>
+                <p className="text-sm text-gray-500">{note || `${count} total records`}</p>
             </div>
             <div className="relative overflow-x-auto">
                 {children}
@@ -752,7 +752,15 @@ export default function AdminDashboardPage() {
 
                 {/* Sessions View */}
                 {activeView === 'sessions' && (
-                    <DataTable title="All Sessions" count={sessions.length}>
+                    // The newest 100 only; the line used to read "100 total
+                    // records" under a card showing the real total (3 Dec 2026).
+                    <DataTable
+                        title="Recent Sessions"
+                        count={sessions.length}
+                        note={summary.total_sessions > sessions.length
+                            ? `Newest ${sessions.length} of ${summary.total_sessions} sessions`
+                            : undefined}
+                    >
                         <table className="min-w-full">
                             <thead className="bg-gray-50 border-b">
                                 <tr>

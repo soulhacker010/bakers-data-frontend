@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { DashboardLayout } from '../components/layout'
 import { Button, Avatar } from '../components/ui'
-import { getSessions, deleteSession } from '../services/sessions'
+import { getSessions, countSessions, deleteSession } from '../services/sessions'
 import { getClients } from '../services/clients'
 import { useToast } from '../context/ToastContext'
 import { useAuth } from '../context/AuthContext'
@@ -25,25 +25,54 @@ export default function SessionsPage() {
     const [sessions, setSessions] = useState([])
     const [clients, setClients] = useState([])
     const [loading, setLoading] = useState(true)
+    const [loadingMore, setLoadingMore] = useState(false)
+    // How many sessions match in all, not how many are loaded. The page used
+    // to ask once for 200 and call that "N sessions across all clients", and
+    // search only looked through those 200 (3 Dec 2026).
+    const [total, setTotal] = useState(0)
+    const PAGE = 100
 
-    // Fetch data on mount
     useEffect(() => {
-        fetchData()
+        getClients().then(setClients).catch(() => {})
     }, [])
 
-    const fetchData = async () => {
+    // Search runs on the server, across the whole history, a moment after
+    // typing stops.
+    useEffect(() => {
+        let cancelled = false
+        const t = setTimeout(async () => {
+            try {
+                setLoading(true)
+                const [page, count] = await Promise.all([
+                    getSessions({ limit: PAGE, search: searchTerm }),
+                    countSessions({ search: searchTerm }),
+                ])
+                if (cancelled) return
+                setSessions(page)
+                setTotal(count)
+            } catch (err) {
+                if (!cancelled) toast.error(err.message || 'Failed to load sessions')
+            } finally {
+                if (!cancelled) setLoading(false)
+            }
+        }, searchTerm ? 300 : 0)
+        return () => { cancelled = true; clearTimeout(t) }
+    }, [searchTerm, toast])
+
+    const loadOlder = async () => {
+        setLoadingMore(true)
         try {
-            setLoading(true)
-            const [sessionsData, clientsData] = await Promise.all([
-                getSessions({ limit: 200 }),
-                getClients()
-            ])
-            setSessions(sessionsData)
-            setClients(clientsData)
+            const more = await getSessions({ limit: PAGE, offset: sessions.length, search: searchTerm })
+            // A session started meanwhile shifts the pages by one; never list
+            // the same session twice.
+            setSessions(prev => {
+                const seen = new Set(prev.map(s => s.id))
+                return [...prev, ...more.filter(s => !seen.has(s.id))]
+            })
         } catch (err) {
-            toast.error('Failed to load sessions')
+            toast.error(err.message || 'Failed to load older sessions')
         } finally {
-            setLoading(false)
+            setLoadingMore(false)
         }
     }
 
@@ -53,11 +82,7 @@ export default function SessionsPage() {
         return client ? `${client.first_name} ${client.last_name}` : 'Unknown'
     }
 
-    // Filter sessions by search
-    const filteredSessions = sessions.filter(session => {
-        const clientName = session.client_name || getClientName(session.client_id)
-        return clientName.toLowerCase().includes(searchTerm.toLowerCase())
-    })
+    const filteredSessions = sessions
 
     // Clear a day's data. The visit record is kept and its data points are
     // flagged, so the day drops out of graphs and exports while remaining in
@@ -115,7 +140,9 @@ export default function SessionsPage() {
                                 Session History
                             </h1>
                             <p className="text-white/70">
-                                {loading ? '...' : `${sessions.length} sessions across all clients`}
+                                {loading ? '...' : searchTerm.trim()
+                                    ? `${total} ${total === 1 ? 'session matches' : 'sessions match'} "${searchTerm.trim()}"`
+                                    : `${total} ${total === 1 ? 'session' : 'sessions'} across all clients`}
                             </p>
                         </div>
 
@@ -146,7 +173,7 @@ export default function SessionsPage() {
 
             {/* Sessions List */}
             <div className="px-6 pb-12 max-w-screen-xl mx-auto">
-                {filteredSessions.length === 0 ? (
+                {!loading && filteredSessions.length === 0 ? (
                     <div className="text-center py-16 bg-white rounded-2xl border border-gray-100">
                         <Calendar size={48} className="mx-auto mb-4 text-gray-300" />
                         <h3 className="text-lg font-semibold text-gray-800 mb-2">No sessions found</h3>
@@ -225,6 +252,18 @@ export default function SessionsPage() {
                                 </div>
                             </div>
                         ))}
+                        {sessions.length < total && (
+                            <div className="pt-2 flex flex-col items-center gap-2">
+                                <p className="text-sm text-gray-500">Showing {sessions.length} of {total}</p>
+                                <button
+                                    onClick={loadOlder}
+                                    disabled={loadingMore}
+                                    className="px-6 py-3 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-[#128098] hover:border-[#159DB3] disabled:opacity-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3]"
+                                >
+                                    {loadingMore ? 'Loading...' : 'Load older sessions'}
+                                </button>
+                            </div>
+                        )}
                     </div>
                 )}
             </div>

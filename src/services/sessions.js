@@ -8,7 +8,7 @@ import api from './api'
  * @param {Object} options - { clientId, dateFrom, dateTo, limit }
  * @returns {Array} - List of sessions
  */
-export const getSessions = async (options = {}) => {
+function sessionParams(options = {}) {
     const params = new URLSearchParams()
 
     // Both spellings, because the pages pass both and dropping the filter is
@@ -25,12 +25,36 @@ export const getSessions = async (options = {}) => {
     if (options.dateTo) {
         params.append('date_to', options.dateTo)
     }
+    // Search and status run on the server, across the whole history. Search
+    // used to filter only the sessions already loaded (3 Dec 2026).
+    if (options.search && options.search.trim()) {
+        params.append('search', options.search.trim())
+    }
+    if (options.status) {
+        params.append('status', options.status)
+    }
+    return params
+}
+
+export const getSessions = async (options = {}) => {
+    const params = sessionParams(options)
     if (options.limit) {
         params.append('limit', options.limit)
     }
-
+    if (options.offset) {
+        params.append('offset', options.offset)
+    }
     const response = await api.get(`/api/sessions?${params.toString()}`)
     return response.data
+}
+
+/**
+ * How many sessions match the same filters, for "Showing 100 of 1,240".
+ * A list capped at a page size used to read as the whole history.
+ */
+export const countSessions = async (options = {}) => {
+    const response = await api.get(`/api/sessions/count?${sessionParams(options).toString()}`)
+    return response.data.total
 }
 
 /**
@@ -165,6 +189,7 @@ export const editSessionTimes = async (sessionId, timeData) => {
 
 export default {
     getSessions,
+    countSessions,
     getSession,
     startSession,
     recordSessionData,

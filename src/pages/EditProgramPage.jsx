@@ -229,7 +229,9 @@ export default function EditProgramPage() {
                                 name="status"
                                 value={formData.status}
                                 onChange={handleChange}
-                                options={statusOptions}
+                                // Archiving is BCBA-level, as on the server; a program
+                                // already archived keeps its own choice visible.
+                                options={statusOptions.filter(o => canArchive || !['archived', 'mastered'].includes(o.value) || o.value === program?.status)}
                                 placeholder=""
                             />
                             <p className="text-sm text-gray-500">

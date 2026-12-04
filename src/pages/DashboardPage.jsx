@@ -7,7 +7,8 @@ import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { getClients } from '../services/clients'
 import { getPrograms } from '../services/programs'
-import { getSessions } from '../services/sessions'
+import { countSessions } from '../services/sessions'
+import { toZonedDate } from '../utils/datetime'
 import {
     Play,
     Link as LinkIcon,
@@ -69,7 +70,7 @@ export default function DashboardPage() {
     const navigate = useNavigate()
 
     // State for API data
-    const [stats, setStats] = useState({ clients: 0, programs: 0, sessions: 0 })
+    const [stats, setStats] = useState({ clients: 0, programs: 0, sessions: 0, sessionsThisMonth: 0 })
     const [recentClients, setRecentClients] = useState([])
     const [loading, setLoading] = useState(true)
 
@@ -78,15 +79,22 @@ export default function DashboardPage() {
         const fetchStats = async () => {
             try {
                 setLoading(true)
-                const [clientsData, programsData, sessionsData] = await Promise.all([
+                // Counted on the server. These used to be the length of one
+                // unfiltered page: the last 50 sessions of any date, open ones
+                // included, shown as "this month" (3 Dec 2026).
+                const today = toZonedDate(new Date())
+                const monthStart = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-01`
+                const [clientsData, programsData, completed, thisMonth] = await Promise.all([
                     getClients(),
                     getPrograms(),
-                    getSessions()
+                    countSessions({ status: 'completed' }),
+                    countSessions({ status: 'completed', dateFrom: monthStart }),
                 ])
                 setStats({
                     clients: clientsData.length,
                     programs: programsData.length,
-                    sessions: sessionsData.length
+                    sessions: completed,
+                    sessionsThisMonth: thisMonth,
                 })
                 setRecentClients(clientsData.slice(0, 3))
             } catch (err) {
@@ -289,7 +297,7 @@ export default function DashboardPage() {
                                             </div>
                                         </div>
                                         <div className="text-right">
-                                            <span className="font-heading text-3xl font-bold text-blue-600">{loading ? '...' : stats.sessions}</span>
+                                            <span className="font-heading text-3xl font-bold text-blue-600">{loading ? '...' : stats.sessionsThisMonth}</span>
                                         </div>
                                     </div>
                                 </div>

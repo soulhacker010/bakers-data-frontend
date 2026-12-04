@@ -7,6 +7,8 @@ import { getTargets, createTarget, updateTarget, deleteTarget } from '../../serv
 import { getTaskSteps, createTaskStep, updateTaskStep, deleteTaskStep } from '../../services/taskSteps'
 import { Plus, Edit3, Trash2, Target, ListChecks, Check, X, GripVertical } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
+import { useAuth } from '../../context/AuthContext'
+import { canAmendData, canSuperviseData } from '../../utils/permissions'
 import { measurementBadgeLabel } from '../../utils/measurement'
 import { masteryCriteriaSentence } from '../../utils/programSetup'
 
@@ -39,13 +41,13 @@ function TargetRow({ target, onEdit, onDelete }) {
                 >
                     <Edit3 size={16} />
                 </button>
-                <button
+                {onDelete && <button
                     onClick={() => onDelete(target.id)}
                     aria-label={`Delete ${target.name}`}
                     className="p-2 text-gray-400 hover:text-red-500 hover:bg-white rounded-lg transition-colors"
                 >
                     <Trash2 size={16} />
-                </button>
+                </button>}
             </div>
         </div>
     )
@@ -71,19 +73,19 @@ function StepRow({ step, index, onEdit, onDelete }) {
                 >
                     <Edit3 size={16} />
                 </button>
-                <button
+                {onDelete && <button
                     onClick={() => onDelete(step.id)}
                     className="p-2 text-gray-400 hover:text-red-500 hover:bg-white rounded-lg transition-colors"
                 >
                     <Trash2 size={16} />
-                </button>
+                </button>}
             </div>
         </div>
     )
 }
 
 // Add/Edit Modal
-function ItemModal({ isOpen, onClose, onSave, item, type }) {
+function ItemModal({ isOpen, onClose, onSave, item, type, canSetCriteria = true, canSetStatus = true }) {
     const [name, setName] = useState('')
     const [description, setDescription] = useState('')
     const [status, setStatus] = useState('active')
@@ -208,7 +210,7 @@ function ItemModal({ isOpen, onClose, onSave, item, type }) {
 
                             {/* Status selector - only for Targets */}
                             {type === 'Target' && (
-                                <div>
+                                <fieldset disabled={!canSetStatus} className="disabled:opacity-60">
                                     <label className="block text-sm font-medium text-gray-700 mb-2">
                                         Initial Status
                                     </label>
@@ -222,14 +224,16 @@ function ItemModal({ isOpen, onClose, onSave, item, type }) {
                                         <option value="on-hold">On Hold - Saved for later (hidden from therapists)</option>
                                     </select>
                                     <p className="text-xs text-gray-400 mt-1">
-                                        "On Hold" targets won't appear during sessions until activated
+                                        {canSetStatus
+                                            ? `"On Hold" targets won't appear during sessions until activated`
+                                            : 'Status is set by a BCBA.'}
                                     </p>
-                                </div>
+                                </fieldset>
                             )}
 
                             {/* Mastery criteria - only for Targets */}
                             {type === 'Target' && (
-                                <div className="grid grid-cols-2 gap-3">
+                                <fieldset disabled={!canSetCriteria} className="grid grid-cols-2 gap-3 disabled:opacity-60">
                                     <div>
                                         <label htmlFor="target-mastery-threshold" className="block text-sm font-medium text-gray-700 mb-2">
                                             Mastery threshold ({masteryUnit === 'count' ? 'per session' : masteryUnit === 'seconds' ? 'seconds' : '%'})
@@ -288,14 +292,16 @@ function ItemModal({ isOpen, onClose, onSave, item, type }) {
                                         </select>
                                     </div>
                                     <p className="col-span-2 text-xs text-gray-400">
-                                        The run must be consecutive. Changing either applies to the sessions already recorded.
+                                        {canSetCriteria
+                                            ? 'The run must be consecutive. Changing either applies to the sessions already recorded.'
+                                            : 'Mastery criteria are set by a BCBA or coordinator.'}
                                     </p>
-                                </div>
+                                </fieldset>
                             )}
 
                             {/* Measurement method - only for Targets */}
                             {type === 'Target' && (
-                                <div>
+                                <fieldset disabled={!canSetStatus} className="disabled:opacity-60">
                                     <label htmlFor="target-measurement-method" className="block text-sm font-medium text-gray-700 mb-2">
                                         Measurement method
                                     </label>
@@ -314,7 +320,7 @@ function ItemModal({ isOpen, onClose, onSave, item, type }) {
                                     <p className="text-xs text-gray-400 mt-1">
                                         Leave on "Inherit program default" to use the program's data type.
                                     </p>
-                                </div>
+                                </fieldset>
                             )}
 
                             {/* Interval settings - only when an interval method is chosen */}
@@ -393,6 +399,12 @@ function ItemModal({ isOpen, onClose, onSave, item, type }) {
  */
 export default function TargetsManager({ programId, dataType, mode }) {
     const { toast } = useToast()
+    // Mirrors the server: mastery criteria and removing targets or steps are
+    // BCBA or coordinator decisions; status and method are BCBA ones
+    // (app/api/targets.py, 3 Dec 2026).
+    const { user } = useAuth()
+    const canSetCriteria = canAmendData(user)
+    const canSetStatus = canSuperviseData(user)
     const [items, setItems] = useState([])
     const [loading, setLoading] = useState(true)
     const [modalOpen, setModalOpen] = useState(false)
@@ -544,14 +556,14 @@ export default function TargetsManager({ programId, dataType, mode }) {
                                     step={item}
                                     index={index}
                                     onEdit={handleEdit}
-                                    onDelete={handleDelete}
+                                    onDelete={canSetCriteria ? handleDelete : null}
                                 />
                             ) : (
                                 <TargetRow
                                     key={item.id}
                                     target={item}
                                     onEdit={handleEdit}
-                                    onDelete={handleDelete}
+                                    onDelete={canSetCriteria ? handleDelete : null}
                                 />
                             )
                         ))}
@@ -566,6 +578,8 @@ export default function TargetsManager({ programId, dataType, mode }) {
                 onSave={handleSave}
                 item={editingItem}
                 type={itemType}
+                canSetCriteria={canSetCriteria}
+                canSetStatus={canSetStatus}
             />
         </div>
     )
