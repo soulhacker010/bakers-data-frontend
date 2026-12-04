@@ -103,9 +103,19 @@ export const getOpenSessions = async () => {
     return response.data;
 };
 
+/**
+ * Completed sessions longer than eight hours, longest first, to review.
+ * Sessions closed before 3 Dec 2026 could record a whole night as session time.
+ */
+export const getLongSessions = async () => {
+    const response = await api.get('/api/admin/sessions/long');
+    return response.data;
+};
+
 export default {
     getAdminStats,
     getOpenSessions,
+    getLongSessions,
     getDetailedStats,
     getProgramDetail,
     getUserDetail,

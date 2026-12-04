@@ -410,20 +410,28 @@ export default function ProgressPage() {
         setSavingPastEntry(true)
         try {
             await recordSummaryEntry(body)
-            setShowPastEntry(false)
-            toast.success('Past session recorded')
-            // Refetch so the new point appears without a manual reload.
-            setDateRange(r => r)
+        } catch (err) {
+            toast.error(err.message || 'Could not record that session')
+            setSavingPastEntry(false)
+            return
+        }
+        setShowPastEntry(false)
+        toast.success('Past session recorded')
+        setSavingPastEntry(false)
+
+        // Refreshing the graph is separate from saving. Both used to share one
+        // error message, so a failed refresh after a good save said "Could not
+        // record that session", and a retry created a second session
+        // (3 Dec 2026).
+        try {
             const analyticsData = await getProgramProgress(id, {
                 dateFrom: dateRange === 'all' ? null : format(subDays(new Date(), parseInt(dateRange)), 'yyyy-MM-dd'),
                 targetId: targetFilter === 'all' ? null : targetFilter,
                 groupBy,
             })
             setAnalytics(analyticsData)
-        } catch (err) {
-            toast.error(err.message || 'Could not record that session')
-        } finally {
-            setSavingPastEntry(false)
+        } catch {
+            toast.info('Saved. The graph will show it when the page is refreshed.')
         }
     }
 

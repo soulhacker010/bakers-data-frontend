@@ -30,6 +30,7 @@ import {
 import {
     getDetailedStats,
     getOpenSessions,
+    getLongSessions,
     getPendingUsers,
     approveUser,
     rejectUser,
@@ -175,6 +176,7 @@ export default function AdminDashboardPage() {
     // Sessions nobody ended. Practice-wide, so a supervisor can see work
     // left running by anyone (Dena, 20 Aug 2026).
     const [openSessions, setOpenSessions] = useState({ open: [], completed_today: 0 });
+    const [longSessions, setLongSessions] = useState([]);
 
     // Detail drawers + list filtering (client-side over already-loaded data)
     const [selectedProgram, setSelectedProgram] = useState(null);
@@ -207,16 +209,18 @@ export default function AdminDashboardPage() {
     const fetchData = async () => {
         setLoading(true);
         try {
-            const [detailedData, pending, openData] = await Promise.all([
+            const [detailedData, pending, openData, longData] = await Promise.all([
                 getDetailedStats(),
                 getPendingUsers(),
                 // Its own catch: the rest of the panel is still worth showing
                 // if this one query fails.
                 getOpenSessions().catch(() => ({ open: [], completed_today: 0 })),
+                getLongSessions().catch(() => []),
             ]);
             setData(detailedData);
             setPendingUsers(pending);
             setOpenSessions(openData);
+            setLongSessions(longData);
         } catch (err) {
             console.error('Failed to fetch admin data:', err);
             toast.error('Failed to load admin data');
@@ -430,9 +434,9 @@ export default function AdminDashboardPage() {
                         <StatCard
                             title="Still Open"
                             value={openSessions.open.length}
-                            subtitle="sessions"
+                            subtitle={longSessions.length ? `sessions · ${longSessions.length} to check` : 'sessions'}
                             icon={Clock}
-                            accent={openSessions.open.length > 0}
+                            accent={openSessions.open.length > 0 || longSessions.length > 0}
                             active={activeView === 'open-sessions'}
                             onClick={() => setActiveView('open-sessions')}
                         />
@@ -524,6 +528,65 @@ export default function AdminDashboardPage() {
                                             ))}
                                         </tbody>
                                     </table>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Completed sessions over eight hours. Ending a session
+                            used to stamp "now", so one closed the next morning
+                            recorded the night (fixed 3 Dec 2026). Those already
+                            closed are billing records, so they are listed to be
+                            corrected through Edit Times, not changed silently. */}
+                        {longSessions.length > 0 && (
+                            <div className="mt-8">
+                                <div className="flex items-center gap-2 mb-2">
+                                    <h2 className="font-heading text-xl font-bold text-gray-900">Sessions to Check</h2>
+                                    <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-red-100 text-red-700">
+                                        {longSessions.length}
+                                    </span>
+                                </div>
+                                <p className="text-sm text-gray-500 mb-4">
+                                    Completed sessions recorded as longer than 8 hours, usually ones left open
+                                    overnight. Open each and use Edit Times to set the real end.
+                                </p>
+                                <div className="card-premium overflow-hidden">
+                                    <div className="overflow-x-auto">
+                                        <table className="w-full text-sm">
+                                            <thead className="bg-gray-50 text-gray-500 text-left">
+                                                <tr>
+                                                    <th className="px-5 py-3 font-semibold">Client</th>
+                                                    <th className="px-5 py-3 font-semibold">Therapist</th>
+                                                    <th className="px-5 py-3 font-semibold">Started</th>
+                                                    <th className="px-5 py-3 font-semibold">Recorded length</th>
+                                                    <th className="px-5 py-3 font-semibold">Data</th>
+                                                    <th className="px-5 py-3" />
+                                                </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-gray-100">
+                                                {longSessions.map((s) => (
+                                                    <tr key={s.id} className="hover:bg-gray-50">
+                                                        <td className="px-5 py-3 font-semibold text-gray-900">{s.client_name}</td>
+                                                        <td className="px-5 py-3 text-gray-600">{s.therapist_name}</td>
+                                                        <td className="px-5 py-3 text-gray-600">{formatDateTimeInZone(s.start_time)}</td>
+                                                        <td className="px-5 py-3">
+                                                            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700">{s.hours}h</span>
+                                                        </td>
+                                                        <td className="px-5 py-3 text-gray-600">
+                                                            {s.data_points} {s.data_points === 1 ? 'entry' : 'entries'}
+                                                        </td>
+                                                        <td className="px-5 py-3 text-right">
+                                                            <Link
+                                                                to={`/sessions/${s.id}`}
+                                                                className="text-sm font-semibold text-[#159DB3] hover:text-[#0E8499] whitespace-nowrap"
+                                                            >
+                                                                Review and fix
+                                                            </Link>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
                                 </div>
                             </div>
                         )}
