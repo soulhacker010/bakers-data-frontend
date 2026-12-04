@@ -9,7 +9,7 @@
  */
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Library, Search, ChevronRight, ArrowLeft, Plus, LayoutGrid, List } from 'lucide-react'
+import { Library, Search, ChevronRight, ArrowLeft, Plus, LayoutGrid, List, Archive } from 'lucide-react'
 import DashboardLayout from '../components/layout/DashboardLayout'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
@@ -217,11 +217,14 @@ export default function BankPage() {
                         )}
 
                         {canWriteBank(user) && (
+                            /* A button that looks like one: as bare grey text it read
+                               as a caption (Prince, 4 Dec 2026). */
                             <button
                                 onClick={() => navigate('/bank/retired')}
-                                className="mt-8 text-sm font-semibold text-gray-500 hover:text-[#128098] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3] rounded"
+                                className="mt-8 inline-flex items-center gap-2 px-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm font-semibold text-gray-700 shadow-sm hover:border-[#159DB3] hover:text-[#128098] transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3]"
                             >
-                                Retired programs
+                                <Archive size={16} /> Retired programs
+                                <ChevronRight size={16} className="text-gray-400" />
                             </button>
                         )}
                     </>
