@@ -558,9 +558,11 @@ export default function ClientDetailPage() {
                                                 <h3 className="font-heading text-xl font-bold text-gray-900">
                                                     {program.program_name}
                                                 </h3>
-                                                <p className="text-sm text-gray-500 mt-1">
-                                                    Mastery: {program.mastery_criteria}
-                                                </p>
+                                                {program.mastery_criteria && (
+                                                    <p className="text-sm text-gray-500 mt-1">
+                                                        Mastery: {program.mastery_criteria}
+                                                    </p>
+                                                )}
                                             </div>
                                             <div className="text-right">
                                                 {program.status === 'mastered' && (
@@ -588,6 +590,24 @@ export default function ClientDetailPage() {
                                             </div>
                                         </div>
 
+                                        {/* A program counted in numbers or seconds has no
+                                            percentage to measure against a percentage bar;
+                                            it used to show 0%, or a full bar and "Almost
+                                            there" for a reduction program (3 Dec 2026). */}
+                                        {program.measured_in_percent === false ? (
+                                            <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-sm">
+                                                <span className="text-gray-600">
+                                                    Measured in {program.data_type === 'duration' ? 'seconds' : 'counts'}, not a percentage.
+                                                </span>
+                                                <button
+                                                    onClick={() => navigate(`/programs/${program.program_id}/progress`)}
+                                                    className="font-semibold text-[#128098] hover:text-[#0E8499] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#159DB3] rounded"
+                                                >
+                                                    See the graph
+                                                </button>
+                                            </div>
+                                        ) : (
+                                        <>
                                         {/* Progress Bar */}
                                         <div className="mb-4">
                                             <div className="flex items-center justify-between text-sm mb-2">
@@ -611,12 +631,14 @@ export default function ClientDetailPage() {
                                         <div className="flex items-center gap-6 text-sm text-gray-500">
                                             <span className="flex items-center gap-1">
                                                 <Target size={14} />
-                                                {program.sessions_counted} sessions analyzed
+                                                {program.sessions_counted} {program.sessions_counted === 1 ? 'session' : 'sessions'} analyzed
                                             </span>
                                             <span>
-                                                {program.total_data_points} data points
+                                                {program.total_data_points} data {program.total_data_points === 1 ? 'point' : 'points'}
                                             </span>
                                         </div>
+                                        </>
+                                        )}
                                     </div>
                                 ))}
                             </div>
