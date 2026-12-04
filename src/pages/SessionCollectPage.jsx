@@ -1488,7 +1488,7 @@ export default function SessionCollectPage() {
             {/* End pressed with points still unsaved: say so, never discard quietly */}
             {unsavedAtEnd > 0 && (
                 <div className="fixed inset-0 bg-black/50 z-[60] flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="unsaved-title">
-                    <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+                    <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto">
                         <h3 id="unsaved-title" className="font-heading text-lg font-bold text-gray-900">
                             {unsavedAtEnd} data {unsavedAtEnd === 1 ? 'point has' : 'points have'} not saved yet
                         </h3>

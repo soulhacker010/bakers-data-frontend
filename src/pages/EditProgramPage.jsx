@@ -323,7 +323,7 @@ export default function EditProgramPage() {
             {/* Delete Confirmation Modal */}
             {showBankModal && (
                 <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+                    <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto">
                         <h3 className="font-heading text-lg font-bold text-gray-900">Save to the Program Bank</h3>
                         <p className="text-sm text-gray-500 mt-1 mb-4">
                             A snapshot of this program's design goes on the shared shelf, credited to

@@ -38,7 +38,7 @@ export default function ConfirmModal({
             ></div>
 
             {/* Modal */}
-            <div className="relative bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 animate-scale-in">
+            <div className="relative bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 animate-scale-in max-h-[calc(100dvh-2rem)] overflow-y-auto">
                 {/* Close button */}
                 <button
                     onClick={onClose}

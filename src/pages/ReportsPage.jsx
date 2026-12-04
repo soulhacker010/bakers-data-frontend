@@ -187,7 +187,7 @@ export default function ReportsPage() {
             {/* Session Summary Modal */}
             {sessionSummaryModal && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-2xl p-6 max-w-md w-full">
+                    <div className="bg-white rounded-2xl p-6 max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto">
                         <div className="flex justify-between items-center mb-6">
                             <h2 className="font-heading text-xl font-bold">Session Summary Report</h2>
                             <button onClick={() => setSessionSummaryModal(false)} className="text-gray-400 hover:text-gray-600">
@@ -225,7 +225,7 @@ export default function ReportsPage() {
             {/* Client Report Modal */}
             {clientReportModal && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-2xl p-6 max-w-md w-full">
+                    <div className="bg-white rounded-2xl p-6 max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto">
                         <div className="flex justify-between items-center mb-6">
                             <h2 className="font-heading text-xl font-bold">Client Report</h2>
                             <button onClick={() => setClientReportModal(false)} className="text-gray-400 hover:text-gray-600">
@@ -258,7 +258,7 @@ export default function ReportsPage() {
             {/* Monthly Report Modal */}
             {monthlyModal && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-                    <div className="bg-white rounded-2xl p-6 max-w-md w-full">
+                    <div className="bg-white rounded-2xl p-6 max-w-md w-full max-h-[calc(100dvh-2rem)] overflow-y-auto">
                         <div className="flex justify-between items-center mb-6">
                             <h2 className="font-heading text-xl font-bold">Monthly Summary Report</h2>
                             <button onClick={() => setMonthlyModal(false)} className="text-gray-400 hover:text-gray-600">
@@ -301,9 +301,9 @@ export default function ReportsPage() {
 
             {/* Result Modal */}
             {resultModal && (
-                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4 overflow-y-auto">
-                    <div className="bg-white rounded-2xl p-6 max-w-2xl w-full my-8">
-                        <div className="flex justify-between items-center mb-6">
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+                    <div className="bg-white rounded-2xl px-6 pb-6 max-w-2xl w-full max-h-[calc(100dvh-2rem)] overflow-y-auto">
+                        <div className="sticky top-0 z-10 bg-white -mx-6 px-6 pt-6 pb-4 mb-2 flex justify-between items-center">
                             <h2 className="font-heading text-xl font-bold">
                                 {resultModal.type === 'session-summary' && 'Session Summary Report'}
                                 {resultModal.type === 'client-report' && 'Client Report'}
@@ -346,7 +346,7 @@ export default function ReportsPage() {
                                             {resultModal.data.top_clients.map((c, i) => (
                                                 <div key={i} className="flex justify-between p-3 bg-gray-50 rounded-lg">
                                                     <span>{c.name}</span>
-                                                    <span className="font-medium text-[#159DB3]">{c.session_count} sessions</span>
+                                                    <span className="font-medium text-[#159DB3]">{c.session_count} {c.session_count === 1 ? 'session' : 'sessions'}</span>
                                                 </div>
                                             ))}
                                         </div>
@@ -425,7 +425,7 @@ export default function ReportsPage() {
                                             {resultModal.data.client_breakdown.map((c, i) => (
                                                 <div key={i} className="flex justify-between p-3 bg-gray-50 rounded-lg">
                                                     <span>{c.name}</span>
-                                                    <span className="font-medium text-[#159DB3]">{c.session_count} sessions</span>
+                                                    <span className="font-medium text-[#159DB3]">{c.session_count} {c.session_count === 1 ? 'session' : 'sessions'}</span>
                                                 </div>
                                             ))}
                                         </div>

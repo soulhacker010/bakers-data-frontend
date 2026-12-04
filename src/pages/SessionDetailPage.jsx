@@ -481,7 +481,7 @@ export default function SessionDetailPage() {
                         onClick={() => !savingDataEdit && setEditingPoint(null)}
                     ></div>
                     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-                        <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+                        <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto">
                             <h3 className="font-heading text-xl font-bold text-gray-900 mb-1">
                                 Correct Data Point
                             </h3>
@@ -615,7 +615,7 @@ export default function SessionDetailPage() {
                         onClick={() => setDeleteConfirmId(null)}
                     ></div>
                     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-                        <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+                        <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto">
                             <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-4">
                                 <Trash2 size={24} className="text-red-600" />
                             </div>
@@ -669,7 +669,7 @@ export default function SessionDetailPage() {
                         onClick={() => !endingSession && setShowEndConfirm(false)}
                     ></div>
                     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-                        <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+                        <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto">
                             <div className="w-12 h-12 rounded-full bg-red-100 flex items-center justify-center mx-auto mb-4">
                                 <StopCircle size={24} className="text-red-600" />
                             </div>
@@ -726,7 +726,7 @@ export default function SessionDetailPage() {
                         onClick={() => setShowTimeEditModal(false)}
                     ></div>
                     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-                        <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+                        <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto">
                             <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center mx-auto mb-4">
                                 <Clock size={24} className="text-amber-600" />
                             </div>

@@ -105,7 +105,7 @@ export default function SessionsPage() {
             {/* Delete Confirmation Modal */}
             {deleteConfirm && (
                 <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-                    <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl">
+                    <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl max-h-[calc(100dvh-2rem)] overflow-y-auto">
                         <h3 className="font-heading text-xl font-bold text-gray-900 mb-2">Clear this day's data?</h3>
                         <p className="text-gray-500 mb-6">
                             Everything recorded in this session will be removed from graphs, reports

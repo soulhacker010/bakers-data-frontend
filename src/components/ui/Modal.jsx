@@ -26,9 +26,9 @@ export default function Modal({
             ></div>
 
             {/* Modal */}
-            <div className={`relative w-full ${sizes[size]} bg-white rounded-3xl shadow-2xl`}>
+            <div className={`relative w-full ${sizes[size]} bg-white rounded-3xl shadow-2xl max-h-[calc(100dvh-2rem)] flex flex-col`}>
                 {/* Header */}
-                <div className="flex items-center justify-between p-6 border-b border-gray-100">
+                <div className="shrink-0 flex items-center justify-between p-6 border-b border-gray-100">
                     <h2 className="font-heading text-xl font-bold text-gray-900">{title}</h2>
                     <button
                         onClick={onClose}
@@ -39,13 +39,13 @@ export default function Modal({
                 </div>
 
                 {/* Content */}
-                <div className="p-6">
+                <div className="p-6 overflow-y-auto min-h-0">
                     {children}
                 </div>
 
                 {/* Footer */}
                 {footer && (
-                    <div className="p-6 border-t border-gray-100 bg-gray-50 rounded-b-3xl">
+                    <div className="shrink-0 p-6 border-t border-gray-100 bg-gray-50 rounded-b-3xl">
                         {footer}
                     </div>
                 )}

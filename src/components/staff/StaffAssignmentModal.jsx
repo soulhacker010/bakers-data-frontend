@@ -72,7 +72,7 @@ export default function StaffAssignmentModal({ clientId, clientName, onClose, on
 
     return (
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto">
                 {/* Header */}
                 <div className="px-6 py-5 bg-gradient-to-r from-[#159DB3] to-[#0D7C8C]">
                     <div className="flex items-center justify-between">

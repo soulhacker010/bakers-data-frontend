@@ -458,7 +458,7 @@ export default function ProgressPage() {
                         onClick={() => !savingPastEntry && setShowPastEntry(false)}
                     ></div>
                     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-                        <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6">
+                        <div className="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 max-h-[calc(100dvh-2rem)] overflow-y-auto">
                             <h3 className="font-heading text-xl font-bold text-gray-900 mb-1">
                                 Add Past Data
                             </h3>
