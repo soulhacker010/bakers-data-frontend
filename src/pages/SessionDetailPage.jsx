@@ -7,7 +7,7 @@ import { useToast } from '../context/ToastContext'
 import { useAuth } from '../context/AuthContext'
 import { ArrowLeft, Calendar, Clock, FileText, Play, Download, Target, Activity, BarChart2, User, Trash2, CheckCircle, XCircle, Edit3, StopCircle } from 'lucide-react'
 import { format } from 'date-fns'
-import { toZonedDate } from '../utils/datetime'
+import { toZonedDate, toClinicInput, fromClinicInput } from '../utils/datetime'
 import { canAmendData, canSuperviseData } from '../utils/permissions'
 import { deleteSessionData, editSessionData, editSessionTimes, endSession } from '../services/sessions'
 import SessionWellnessStrip from '../components/wellness/SessionWellnessStrip'
@@ -443,15 +443,18 @@ export default function SessionDetailPage() {
                                 {/* Edit Times Button - Available to all therapists */}
                                 <button
                                         onClick={() => {
-                                            // Pre-fill form with current times
-                                            const toLocalInput = (isoStr) => {
-                                                if (!isoStr) return ''
-                                                const d = new Date(isoStr)
-                                                return d.toISOString().slice(0, 16) // Format: YYYY-MM-DDTHH:mm
-                                            }
+                                            // Pre-filled in clinic (Eastern) time, as shown
+                                            // everywhere else. Reading the UTC string as local
+                                            // and shifting it again showed 10:30 as 18:30
+                                            // (3 Dec 2026). The originals are kept so only a
+                                            // field that was changed is saved.
+                                            const start = toClinicInput(session.start_time)
+                                            const end = toClinicInput(session.end_time)
                                             setTimeEditForm({
-                                                start_time: toLocalInput(session.start_time),
-                                                end_time: toLocalInput(session.end_time),
+                                                start_time: start,
+                                                end_time: end,
+                                                original_start: start,
+                                                original_end: end,
                                                 edit_reason: ''
                                             })
                                             setShowTimeEditModal(true)
@@ -700,7 +703,7 @@ export default function SessionDetailPage() {
                                             toast.success('Session ended')
                                             setShowEndConfirm(false)
                                         } catch (err) {
-                                            toast.error(err.response?.data?.detail || 'Failed to end session')
+                                            toast.error(err.message || 'Failed to end session')
                                         } finally {
                                             setEndingSession(false)
                                         }
@@ -736,7 +739,7 @@ export default function SessionDetailPage() {
 
                             <div className="space-y-4">
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Start Time</label>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Start Time <span className="font-normal text-gray-400">(Eastern)</span></label>
                                     <input
                                         type="datetime-local"
                                         value={timeEditForm.start_time}
@@ -745,7 +748,7 @@ export default function SessionDetailPage() {
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">End Time</label>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">End Time <span className="font-normal text-gray-400">(Eastern)</span></label>
                                     <input
                                         type="datetime-local"
                                         value={timeEditForm.end_time}
@@ -776,12 +779,19 @@ export default function SessionDetailPage() {
                                     onClick={async () => {
                                         setSavingTimeEdit(true)
                                         try {
+                                            // Only what changed: sending both fields moved the
+                                            // one nobody touched.
                                             const payload = { edit_reason: timeEditForm.edit_reason }
-                                            if (timeEditForm.start_time) {
-                                                payload.start_time = new Date(timeEditForm.start_time).toISOString()
+                                            if (timeEditForm.start_time && timeEditForm.start_time !== timeEditForm.original_start) {
+                                                payload.start_time = fromClinicInput(timeEditForm.start_time)
                                             }
-                                            if (timeEditForm.end_time) {
-                                                payload.end_time = new Date(timeEditForm.end_time).toISOString()
+                                            if (timeEditForm.end_time && timeEditForm.end_time !== timeEditForm.original_end) {
+                                                payload.end_time = fromClinicInput(timeEditForm.end_time)
+                                            }
+                                            if (!payload.start_time && !payload.end_time) {
+                                                toast.info('No time was changed')
+                                                setSavingTimeEdit(false)
+                                                return
                                             }
                                             const result = await editSessionTimes(session.id, payload)
                                             // Refresh session data
@@ -794,7 +804,7 @@ export default function SessionDetailPage() {
                                             toast.success('Session times updated')
                                             setShowTimeEditModal(false)
                                         } catch (err) {
-                                            toast.error(err.response?.data?.detail || 'Failed to update session times')
+                                            toast.error(err.message || 'Failed to update session times')
                                         } finally {
                                             setSavingTimeEdit(false)
                                         }

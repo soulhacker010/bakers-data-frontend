@@ -113,3 +113,41 @@ export function formatDateTimeInZone(value, options = {}) {
         ...options,
     })
 }
+
+const pad = (n) => String(n).padStart(2, '0')
+
+/**
+ * A server time as the value of a datetime-local field, in clinic time.
+ *
+ * The session time edit form used `new Date(naive).toISOString()`, which read
+ * the UTC string as local time and then shifted it again, so a 10:30 AM
+ * session showed 18:30 (3 Dec 2026). The field now shows the same Eastern
+ * reading as every other screen.
+ */
+export function toClinicInput(value) {
+    const z = toZonedDate(value)
+    if (!z) return ''
+    return `${z.getFullYear()}-${pad(z.getMonth() + 1)}-${pad(z.getDate())}T${pad(z.getHours())}:${pad(z.getMinutes())}`
+}
+
+/**
+ * A datetime-local value read as clinic (Eastern) time, as a UTC ISO string.
+ *
+ * Works out the zone offset at that moment rather than assuming one, so it is
+ * right on both sides of a daylight saving change.
+ */
+export function fromClinicInput(inputValue, timeZone = CLINIC_TIME_ZONE) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(inputValue || '')
+    if (!m) return null
+    const [y, mo, d, h, mi] = m.slice(1).map(Number)
+    const wanted = Date.UTC(y, mo - 1, d, h, mi)
+    // Guess the instant, see what clock the clinic shows then, correct by the
+    // difference; twice settles it across a DST boundary.
+    let instant = wanted
+    for (let i = 0; i < 2; i++) {
+        const shown = toZonedDate(new Date(instant), timeZone)
+        const shownAsUtc = Date.UTC(shown.getFullYear(), shown.getMonth(), shown.getDate(), shown.getHours(), shown.getMinutes())
+        instant += wanted - shownAsUtc
+    }
+    return new Date(instant).toISOString()
+}

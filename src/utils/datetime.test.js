@@ -121,3 +121,42 @@ describe('formatting in a zone', () => {
         expect(formatInZone(summer, { year: 'numeric' })).toBe('2026')
     })
 })
+
+/**
+ * The session time edit form works in clinic time.
+ *
+ * Found 3 Dec 2026: the form filled itself with a server time read as local
+ * and then shifted again, so a 10:30 AM session showed 18:30, and saving a
+ * change to one field moved the other by hours.
+ */
+import { toClinicInput, fromClinicInput } from './datetime'
+
+describe('toClinicInput', () => {
+    it('shows a stored UTC time as the Eastern wall clock', () => {
+        expect(toClinicInput('2026-11-05T15:30:00')).toBe('2026-11-05T10:30')
+        expect(toClinicInput('2026-08-05T14:30:00')).toBe('2026-08-05T10:30')
+        expect(toClinicInput('2026-11-06T00:30:00')).toBe('2026-11-05T19:30')
+    })
+
+    it('gives an empty field for no time', () => {
+        expect(toClinicInput(null)).toBe('')
+    })
+})
+
+describe('fromClinicInput', () => {
+    it('reads the field as Eastern and returns the true instant', () => {
+        expect(fromClinicInput('2026-11-05T10:30')).toBe('2026-11-05T15:30:00.000Z')
+        expect(fromClinicInput('2026-08-05T10:30')).toBe('2026-08-05T14:30:00.000Z')
+        expect(fromClinicInput('2026-11-05T19:30')).toBe('2026-11-06T00:30:00.000Z')
+    })
+
+    it('round-trips, so an untouched field is unchanged', () => {
+        for (const v of ['2026-11-05T15:30:00', '2026-03-08T07:15:00', '2026-11-01T05:45:00']) {
+            expect(fromClinicInput(toClinicInput(v))).toBe(new Date(`${v}Z`).toISOString())
+        }
+    })
+
+    it('gives nothing for an empty field', () => {
+        expect(fromClinicInput('')).toBeNull()
+    })
+})
