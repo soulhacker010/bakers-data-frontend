@@ -9,6 +9,10 @@ import { getClients } from '../services/clients'
 import { getPrograms } from '../services/programs'
 import { countSessions } from '../services/sessions'
 import { toZonedDate } from '../utils/datetime'
+import { holidayOn } from '../utils/season'
+import FestiveLayer from '../components/seasonal/FestiveLayer'
+import Snowfall from '../components/seasonal/Snowfall'
+import HangingOrnaments from '../components/seasonal/HangingOrnaments'
 import {
     Play,
     Link as LinkIcon,
@@ -70,6 +74,7 @@ export default function DashboardPage() {
     const navigate = useNavigate()
 
     // State for API data
+    const holiday = holidayOn()
     const [stats, setStats] = useState({ clients: 0, programs: 0, sessions: 0, sessionsThisMonth: 0 })
     const [recentClients, setRecentClients] = useState([])
     const [loading, setLoading] = useState(true)
@@ -112,12 +117,18 @@ export default function DashboardPage() {
     return (
         <DashboardLayout>
             {/* Hero Section */}
-            <div className="hero-gradient px-6 py-12">
-                <div className="max-w-screen-xl mx-auto">
+            <div className="hero-gradient relative overflow-hidden px-6 py-12">
+                {/* A little snow for the holidays, 1 Dec to 6 Jan (utils/season.js) */}
+                {/* Snow and baubles, once per visit (FestiveLayer) */}
+                <FestiveLayer place="dashboard">
+                    <Snowfall />
+                    <HangingOrnaments />
+                </FestiveLayer>
+                <div className="relative max-w-screen-xl mx-auto">
                     <div className="flex flex-col lg:flex-row justify-between gap-8">
                         {/* Left: Welcome */}
                         <div className="lg:max-w-lg">
-                            <p className="label-uppercase-light mb-3">W E L C O M E</p>
+                            <p className="label-uppercase-light mb-3">{holiday ? 'H A P P Y   H O L I D A Y S' : 'W E L C O M E'}</p>
                             <h1 className="font-heading text-4xl lg:text-5xl font-bold text-white mb-4">
                                 Data Sirena<br />
                                 Dashboard — {userName}

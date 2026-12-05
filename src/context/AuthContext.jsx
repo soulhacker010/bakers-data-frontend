@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react'
+import { resetFestive } from '../utils/season'
 import {
     login as apiLogin,
     logout as apiLogout,
@@ -26,6 +27,7 @@ export function AuthProvider({ children }) {
      */
     const logout = useCallback((expired = false) => {
         apiLogout()
+        resetFestive()
         setUser(null)
         if (expired) {
             setSessionExpired(true)

@@ -1,4 +1,6 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import SantaHat from '../seasonal/SantaHat'
+import { holidayOn } from '../../utils/season'
 import { useAuth } from '../../context/AuthContext'
 import { useNotifications } from '../../context/NotificationContext'
 import {
@@ -36,6 +38,7 @@ export default function Header() {
     const { user, logout } = useAuth()
     const navigate = useNavigate()
     const location = useLocation()
+    const holiday = holidayOn()
     const [showUserMenu, setShowUserMenu] = useState(false)
     const [showMobileMenu, setShowMobileMenu] = useState(false)
     const [showMobileSearch, setShowMobileSearch] = useState(false)
@@ -76,13 +79,16 @@ export default function Header() {
                         </button>
 
                         {/* Logo on mobile */}
-                        <Link to="/dashboard" className="md:hidden flex items-center">
+                        <Link to="/dashboard" className="md:hidden relative flex items-center">
                             <img src="/images/logo-variant2.jpg" alt="Data Sirena" className="h-8 w-auto rounded" />
+                            {holiday && <SantaHat className="w-[24px] -left-[7px] -top-[6px] -rotate-[20deg]" />}
                         </Link>
 
                         {/* Logo on desktop */}
-                        <Link to="/dashboard" className="hidden md:flex items-center mr-4">
+                        <Link to="/dashboard" className="hidden md:flex relative items-center mr-4">
                             <img src="/images/logo-variant2.jpg" alt="Data Sirena" className="h-10 w-auto" />
+                            {/* Holiday hat on the D, 1 Dec to 6 Jan (utils/season.js) */}
+                            {holiday && <SantaHat className="w-[30px] -left-[9px] -top-[7px] -rotate-[20deg]" />}
                         </Link>
 
                         {/* Search - Desktop only */}

@@ -1,4 +1,8 @@
 import { useState, useRef, useEffect } from 'react'
+import FestiveLayer from '../components/seasonal/FestiveLayer'
+import Snowfall from '../components/seasonal/Snowfall'
+import HolidayLogo from '../components/seasonal/HolidayLogo'
+import { holidayOn } from '../utils/season'
 import { Link, useNavigate } from 'react-router-dom'
 import Turnstile from 'react-turnstile'
 import { useAuth } from '../context/AuthContext'
@@ -8,6 +12,7 @@ import { Eye, EyeOff, ArrowRight, ArrowLeft, Mail, Shield, RefreshCw } from 'luc
 import { verifyLoginOTP, resendLoginOTP } from '../services/auth'
 
 export default function LoginPage() {
+    const holiday = holidayOn()
     const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
     const [showPassword, setShowPassword] = useState(false)
@@ -171,6 +176,7 @@ export default function LoginPage() {
                 <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
                     <img src="/images/threpahy.jpg" alt="Therapy Session" className="absolute inset-0 w-full h-full object-cover" />
                     <div className="absolute inset-0 bg-gradient-to-br from-[#0E8499]/90 via-[#159DB3]/80 to-[#214B9D]/85"></div>
+                <FestiveLayer place="login"><Snowfall /></FestiveLayer>
                     <div className="absolute inset-0 overflow-hidden">
                         <div className="absolute -top-20 -left-20 w-96 h-96 bg-white/10 rounded-full blur-3xl animate-pulse"></div>
                         <div className="absolute bottom-20 right-20 w-72 h-72 bg-white/5 rounded-full blur-2xl animate-pulse" style={{ animationDelay: '1s' }}></div>
@@ -178,7 +184,7 @@ export default function LoginPage() {
                     <div className="relative z-10 flex flex-col justify-between p-12 text-white">
                         <div>
                             <div className="bg-white/20 backdrop-blur-sm rounded-2xl p-3 inline-block">
-                                <img src="/images/logo.png" alt="Data Sirena" className="h-20 w-auto" />
+                                <HolidayLogo src="/images/logo.png" alt="Data Sirena" imgClassName="h-20 w-auto" hatClassName="w-[50px] -left-[13px] -top-[6px] -rotate-[20deg]" />
                             </div>
                             <p className="text-white/70 text-lg">Secure Verification</p>
                         </div>
@@ -199,7 +205,7 @@ export default function LoginPage() {
                     <div className="w-full max-w-md animate-fade-in">
                         {/* Mobile Logo */}
                         <div className="lg:hidden text-center mb-8">
-                            <img src="/images/logo-variant2.jpg" alt="Data Sirena" className="h-12 w-auto mx-auto mb-2" />
+                            <HolidayLogo src="/images/logo-variant2.jpg" alt="Data Sirena" className="mx-auto mb-2" imgClassName="h-12 w-auto" hatClassName="w-[34px] -left-[9px] -top-[8px] -rotate-[20deg]" />
                         </div>
 
                         <button onClick={handleBackToLogin} className="flex items-center text-gray-500 hover:text-gray-900 mb-6 transition-colors">
@@ -302,6 +308,7 @@ export default function LoginPage() {
             <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden">
                 <img src="/images/threpahy.jpg" alt="Therapy Session" className="absolute inset-0 w-full h-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-br from-[#0E8499]/90 via-[#159DB3]/80 to-[#214B9D]/85"></div>
+                <FestiveLayer place="login"><Snowfall /></FestiveLayer>
                 <div className="absolute inset-0 overflow-hidden">
                     <div className="absolute -top-20 -left-20 w-96 h-96 bg-white/10 rounded-full blur-3xl animate-pulse"></div>
                     <div className="absolute bottom-20 right-20 w-72 h-72 bg-white/5 rounded-full blur-2xl animate-pulse" style={{ animationDelay: '1s' }}></div>
@@ -309,9 +316,10 @@ export default function LoginPage() {
                 <div className="relative z-10 flex flex-col justify-between p-12 text-white">
                     <div>
                         <div className="bg-white/20 backdrop-blur-sm rounded-2xl p-3 inline-block">
-                            <img src="/images/logo.png" alt="Data Sirena" className="h-20 w-auto" />
+                            <HolidayLogo src="/images/logo.png" alt="Data Sirena" imgClassName="h-20 w-auto" hatClassName="w-[50px] -left-[13px] -top-[6px] -rotate-[20deg]" />
                         </div>
                         <p className="text-white/70 text-lg">Therapy Data Platform</p>
+                        {holiday && <p className="text-white/90 text-sm font-medium mt-1">Happy holidays from the Data Sirena team</p>}
                     </div>
                     <div className="max-w-md">
                         <div className="w-12 h-1 bg-white/30 rounded mb-6"></div>
@@ -342,7 +350,7 @@ export default function LoginPage() {
                 <div className="w-full max-w-md animate-fade-in">
                     {/* Mobile Logo */}
                     <div className="lg:hidden text-center mb-8">
-                        <img src="/images/logo-variant2.jpg" alt="Data Sirena" className="h-12 w-auto mx-auto mb-2" />
+                        <HolidayLogo src="/images/logo-variant2.jpg" alt="Data Sirena" className="mx-auto mb-2" imgClassName="h-12 w-auto" hatClassName="w-[34px] -left-[9px] -top-[8px] -rotate-[20deg]" />
                         <p className="text-gray-500 mt-1">Therapy Data Platform</p>
                     </div>
 
