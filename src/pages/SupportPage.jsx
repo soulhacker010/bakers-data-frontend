@@ -45,8 +45,8 @@ const faqs = [
         answer: 'Your session data is saved to the server in real-time as you record. If you close the browser, you can continue the session from the Sessions page - look for sessions without an end time.'
     },
     {
-        question: 'Is my data secure and HIPAA compliant?',
-        answer: 'Yes. All data is encrypted, sessions auto-logout after 15 minutes of inactivity, and we maintain audit logs of all data access for compliance purposes.'
+        question: 'How is my data kept secure?',
+        answer: 'Data travels encrypted between your device and the server, sessions sign out after 15 minutes of inactivity, what each person can do depends on their role, and access to client records is kept in an audit log.'
     }
 ]
 

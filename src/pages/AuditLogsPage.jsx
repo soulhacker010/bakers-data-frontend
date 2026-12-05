@@ -140,7 +140,7 @@ export default function AuditLogsPage() {
                         </div>
                         <div>
                             <h1 className="text-2xl font-bold text-white">Audit Logs</h1>
-                            <p className="text-white/70 text-sm">HIPAA Compliance Activity Tracking</p>
+                            <p className="text-white/70 text-sm">Who did what, and when</p>
                         </div>
                     </div>
                     <button

@@ -125,7 +125,7 @@ export default function RegisterPage() {
                                 'Track client progress with precision',
                                 'Generate insightful reports instantly',
                                 'Collaborate with your therapy team',
-                                'Secure and HIPAA-compliant platform'
+                                'Role-based access and a full audit trail'
                             ].map((feature, i) => (
                                 <div key={i} className="flex items-center gap-3">
                                     <div className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center">
@@ -137,19 +137,10 @@ export default function RegisterPage() {
                         </div>
                     </div>
 
-                    {/* Trust Badge */}
-                    <div className="flex items-center gap-4">
-                        <div className="flex -space-x-2">
-                            {['JD', 'SK', 'MR', 'AT'].map((initials, i) => (
-                                <div key={i} className="w-10 h-10 rounded-full bg-white/20 border-2 border-white/30 flex items-center justify-center text-xs font-semibold">
-                                    {initials}
-                                </div>
-                            ))}
-                        </div>
-                        <div>
-                            <p className="font-medium">Join 500+ therapists</p>
-                            <p className="text-white/60 text-sm">Already using Data Sirena</p>
-                        </div>
+                    {/* What happens next, rather than an invented user count (5 Dec 2026) */}
+                    <div>
+                        <p className="font-medium">Your practice approves new accounts</p>
+                        <p className="text-white/60 text-sm">You can sign in as soon as yours is approved.</p>
                     </div>
                 </div>
             </div>
@@ -170,7 +161,7 @@ export default function RegisterPage() {
                             Create your account
                         </h2>
                         <p className="text-gray-500">
-                            Join thousands of therapists improving outcomes
+                            Record session data, track progress and share it with your team
                         </p>
                     </div>
 

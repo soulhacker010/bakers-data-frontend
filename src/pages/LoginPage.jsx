@@ -326,20 +326,20 @@ export default function LoginPage() {
                         <blockquote className="text-2xl font-heading font-medium leading-relaxed mb-4">
                             "Empowering growth through data-driven care and meaningful progress tracking."
                         </blockquote>
-                        <p className="text-white/60 text-sm">— Trusted by 500+ ABA therapists worldwide</p>
                     </div>
+                    {/* Facts about the product, not invented usage numbers (5 Dec 2026) */}
                     <div className="flex gap-8">
                         <div>
-                            <p className="text-3xl font-heading font-bold">10K+</p>
-                            <p className="text-white/60 text-sm">Sessions tracked</p>
+                            <p className="text-3xl font-heading font-bold">8</p>
+                            <p className="text-white/60 text-sm">Ways to record data</p>
                         </div>
                         <div>
-                            <p className="text-3xl font-heading font-bold">500+</p>
-                            <p className="text-white/60 text-sm">Therapists</p>
+                            <p className="text-3xl font-heading font-bold">1 tap</p>
+                            <p className="text-white/60 text-sm">To score a trial</p>
                         </div>
                         <div>
-                            <p className="text-3xl font-heading font-bold">98%</p>
-                            <p className="text-white/60 text-sm">Satisfaction</p>
+                            <p className="text-3xl font-heading font-bold">15 min</p>
+                            <p className="text-white/60 text-sm">Idle sign-out</p>
                         </div>
                     </div>
                 </div>

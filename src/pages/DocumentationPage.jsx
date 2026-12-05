@@ -215,18 +215,18 @@ These values are used when creating new programs/targets:
     },
     {
         id: 'security',
-        title: 'Security & Compliance',
+        title: 'Security & Privacy',
         icon: Shield,
         content: `
-## Security & HIPAA Compliance
+## Security & Privacy
 
 Data Sirena is designed with privacy and security in mind.
 
 ### Auto-Logout
-For HIPAA compliance, sessions automatically log out after **15 minutes of inactivity**. This protects client data if you step away from your device.
+To protect client data, sessions automatically log out after **15 minutes of inactivity**. This protects client data if you step away from your device.
 
 ### Data Protection
-- All data is encrypted in transit and at rest
+- Data travels encrypted (HTTPS) between your device and the server
 - Passwords are hashed, never stored in plain text
 - Session tokens expire regularly
 
@@ -237,7 +237,7 @@ All data access and modifications are logged:
 - What was changed
 
 ### Soft Delete
-When data is deleted, it's "soft deleted" - marked as removed but retained for compliance. This allows for audit trails and potential recovery.
+When data is deleted, it's "soft deleted" - marked as removed but kept on record. This allows for audit trails and potential recovery.
 
 ### Best Practices
 - Log out when finished
